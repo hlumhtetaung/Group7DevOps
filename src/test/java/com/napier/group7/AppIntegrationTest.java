@@ -220,7 +220,7 @@ public class AppIntegrationTest {
     }
 
     /**
-     * Tests menu execution and exit flow in WorldDatabaseConnectionApp.
+     * Tests menu execution and exit flow in WorldDatabaseConnectionApp. Hehe
      */
     @Test
     void testAppMenuExitFlow() {
