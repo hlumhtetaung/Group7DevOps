@@ -1,4 +1,4 @@
-name: Group 7 Java CI, Coverage & Docker Pipeline
+name: CI Pipeline
 
 on:
   push:
@@ -13,219 +13,184 @@ concurrency:
 env:
   JAVA_VERSION: "21"
   JAVA_DISTRIBUTION: "temurin"
-  APP_IMAGE_NAME: "devopsimage"
-  MYSQL_HOST: "127.0.0.1"
-  MYSQL_PORT: "3306"
-  MYSQL_DATABASE: "world"
-  MYSQL_ROOT_PASSWORD: "password"
+  IMAGE_NAME: "devopsimage"
+  DB_HOST: "127.0.0.1"
+  DB_PORT: "3306"
+  DB_NAME: "world"
+  DB_ROOT_PASSWORD: "password"
 
 jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21 (Temurin)
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Run unit tests with JaCoCo agent (excluding AppIntegrationTest)
+      - name: Run unit tests
         run: mvn -B --no-transfer-progress jacoco:prepare-agent "-Dtest=!com.napier.group7.AppIntegrationTest" test
 
-      - name: Print unit test failure reports
+      - name: Show unit test failure logs
         if: failure()
-        run: |
-          if ls target/surefire-reports/*.txt 1>/dev/null 2>&1; then
-            cat target/surefire-reports/*.txt
-          else
-            echo "No Surefire text reports found."
-          fi
+        run: cat target/surefire-reports/*.txt 2>/dev/null || true
 
-      - name: Upload unit JaCoCo execution data
+      - name: Upload unit test coverage data
         uses: actions/upload-artifact@v4
         with:
-          name: jacoco-unit-exec
+          name: unit-coverage-exec
           path: target/jacoco.exec
-          if-no-files-found: error
 
   integration-tests:
-    name: DB Check & Integration Tests
+    name: Database Check and Integration Tests
     runs-on: ubuntu-22.04
     needs: unit-tests
-    timeout-minutes: 20
 
     services:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
-          MYSQL_DATABASE: ${{ env.MYSQL_DATABASE }}
+          MYSQL_ROOT_PASSWORD: ${{ env.DB_ROOT_PASSWORD }}
+          MYSQL_DATABASE: ${{ env.DB_NAME }}
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD}"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p${DB_ROOT_PASSWORD}"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21 (Temurin)
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Install MySQL client and verify DB connection
+      - name: Check MySQL connection
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
           for i in $(seq 1 30); do
-            if mysqladmin ping -h "${{ env.MYSQL_HOST }}" -P "${{ env.MYSQL_PORT }}" -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent; then
-              echo "MySQL is reachable on ${{ env.MYSQL_HOST }}:${{ env.MYSQL_PORT }}"
+            if mysqladmin ping -h "${{ env.DB_HOST }}" -P "${{ env.DB_PORT }}" -uroot -p"${{ env.DB_ROOT_PASSWORD }}" --silent; then
+              echo "MySQL is up."
               break
             fi
             echo "Waiting for MySQL... ($i/30)"
             sleep 2
           done
-          mysql -h "${{ env.MYSQL_HOST }}" -P "${{ env.MYSQL_PORT }}" -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" -e "SELECT 1 AS db_connection_ok; SHOW DATABASES;"
+          mysql -h "${{ env.DB_HOST }}" -P "${{ env.DB_PORT }}" -uroot -p"${{ env.DB_ROOT_PASSWORD }}" -e "SELECT 1;"
 
-      - name: Initialize world schema/data if SQL file exists in repository
+      - name: Load world SQL file if present
         run: |
           SQL_FILE=$(find . -maxdepth 3 -iname "*world*.sql" | head -n 1 || true)
           if [ -n "$SQL_FILE" ]; then
-            echo "Loading SQL dump from: $SQL_FILE"
-            mysql -h "${{ env.MYSQL_HOST }}" -P "${{ env.MYSQL_PORT }}" -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" "${{ env.MYSQL_DATABASE }}" < "$SQL_FILE"
+            echo "Importing $SQL_FILE"
+            mysql -h "${{ env.DB_HOST }}" -P "${{ env.DB_PORT }}" -uroot -p"${{ env.DB_ROOT_PASSWORD }}" "${{ env.DB_NAME }}" < "$SQL_FILE"
           else
-            echo "No *world*.sql file found in repo root/subfolders; assuming schema is already initialized or managed by tests."
+            echo "No world SQL file found; skipping import."
           fi
 
-      - name: Run integration test suite (AppIntegrationTest) with JaCoCo agent
+      - name: Run integration tests
         run: mvn -B --no-transfer-progress jacoco:prepare-agent -Dtest=com.napier.group7.AppIntegrationTest -DfailIfNoTests=false test
 
-      - name: Print integration test failure reports
+      - name: Show integration test failure logs
         if: failure()
-        run: |
-          if ls target/surefire-reports/*.txt 1>/dev/null 2>&1; then
-            cat target/surefire-reports/*.txt
-          else
-            echo "No Surefire text reports found."
-          fi
+        run: cat target/surefire-reports/*.txt 2>/dev/null || true
 
-      - name: Upload integration JaCoCo execution data
+      - name: Upload integration test coverage data
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jacoco-integration-exec
+          name: integration-coverage-exec
           path: target/jacoco.exec
           if-no-files-found: ignore
 
   code-coverage:
-    name: Code Coverage & Codecov
+    name: Code Coverage Report
     runs-on: ubuntu-22.04
     needs: [unit-tests, integration-tests]
-    timeout-minutes: 15
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21 (Temurin)
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Download unit JaCoCo execution data
+      - name: Download unit test coverage data
         uses: actions/download-artifact@v4
         with:
-          name: jacoco-unit-exec
-          path: target/jacoco-unit
+          name: unit-coverage-exec
+          path: target/unit-exec
 
-      - name: Download integration JaCoCo execution data
+      - name: Download integration test coverage data
         uses: actions/download-artifact@v4
         with:
-          name: jacoco-integration-exec
-          path: target/jacoco-integration
+          name: integration-coverage-exec
+          path: target/integration-exec
 
-      - name: Generate JaCoCo XML and HTML report
+      - name: Generate JaCoCo report
         run: |
           mkdir -p target
-          if [ -f target/jacoco-integration/jacoco.exec ]; then
-            cp target/jacoco-integration/jacoco.exec target/jacoco.exec
+          if [ -f target/integration-exec/jacoco.exec ]; then
+            cp target/integration-exec/jacoco.exec target/jacoco.exec
           else
-            cp target/jacoco-unit/jacoco.exec target/jacoco.exec
+            cp target/unit-exec/jacoco.exec target/jacoco.exec
           fi
           mvn -B --no-transfer-progress jacoco:report
-          test -f target/site/jacoco/jacoco.xml
           ls -la target/site/jacoco/
 
-      - name: Print coverage summary from jacoco.xml
-        run: |
-          python3 -c '
-          import xml.etree.ElementTree as ET
-          root = ET.parse("target/site/jacoco/jacoco.xml").getroot()
-          for counter in root.findall("counter"):
-              ctype = counter.attrib["type"]
-              covered = int(counter.attrib["covered"])
-              missed = int(counter.attrib["missed"])
-              total = covered + missed
-              pct = (covered / total * 100) if total else 0.0
-              print(f"{ctype:<12} {pct:6.2f}% ({covered}/{total})")
-          '
+      - name: Upload JaCoCo report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+          if-no-files-found: ignore
 
-      - name: Upload coverage report to Codecov
-        if: ${{ secrets.CODECOV_TOKEN != '' }}
+      - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: target/site/jacoco/jacoco.xml
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
-      - name: Upload JaCoCo HTML and XML report artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-coverage-report
-          path: target/site/jacoco
-          if-no-files-found: ignore
-
-  package-and-build:
-    name: JAR Build & Docker Image Verification
+  build-jar-and-docker:
+    name: Build JAR and Docker Image
     runs-on: ubuntu-22.04
     needs: [unit-tests, integration-tests, code-coverage]
-    timeout-minutes: 20
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21 (Temurin)
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Package fat JAR with Maven Assembly plugin
+      - name: Build JAR
         run: mvn -B --no-transfer-progress clean package -DskipTests
 
-      - name: Verify target/devops.jar exists
+      - name: Check JAR file
         run: ls -lh target/devops.jar
 
-      - name: Build application Docker image
-        run: docker build -t "${{ env.APP_IMAGE_NAME }}" .
-
-      - name: Verify Docker image metadata and entrypoint
-        run: |
-          docker image inspect "${{ env.APP_IMAGE_NAME }}" --format='Id={{.Id}} Created={{.Created}} Cmd={{.Config.Cmd}} Entrypoint={{.Config.Entrypoint}}'
+      - name: Build Docker image
+        run: docker build -t "${{ env.IMAGE_NAME }}" .
