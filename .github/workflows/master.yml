@@ -144,18 +144,10 @@ jobs:
           name: integration-coverage-exec
           path: target/integration-exec
 
-      - name: Merge coverage and generate JaCoCo report
+      - name: Generate JaCoCo report
         run: |
           mkdir -p target
-          EXEC_FILES=""
-          if [ -f target/unit-exec/jacoco.exec ]; then
-            EXEC_FILES="$EXEC_FILES -Djacoco-merge.destFile=target/jacoco.exec"
-          fi
-          if [ -f target/unit-exec/jacoco.exec ] && [ -f target/integration-exec/jacoco.exec ]; then
-            mvn -B --no-transfer-progress jacoco:merge \
-              -Djacoco-merge.fileSet.includes="**/*.exec" \
-              -Djacoco-merge.destFile=target/jacoco.exec
-          elif [ -f target/integration-exec/jacoco.exec ]; then
+          if [ -f target/integration-exec/jacoco.exec ]; then
             cp target/integration-exec/jacoco.exec target/jacoco.exec
           elif [ -f target/unit-exec/jacoco.exec ]; then
             cp target/unit-exec/jacoco.exec target/jacoco.exec
