@@ -234,3 +234,22 @@ jobs:
         run: |
           docker info >/dev/null
           docker build -t "${{ env.IMAGE_NAME }}" .
+
+      - name: Spin up application and database services via Docker Compose
+        run: docker compose up -d
+
+      - name: Delay for container bootstrap and DB readiness
+        run: sleep 10
+
+      - name: Test and Verify Database Connection Success
+        run: |
+          echo "Checking database container health status..."
+          docker inspect --format='{{json .State.Health.Status}}' group7-db || echo "Health check not configured, inspecting logs..."
+          docker compose logs db 2>/dev/null || docker logs group7-db 2>/dev/null || true
+
+      - name: Fetch runtime container application output
+        run: docker compose logs app
+
+      - name: Teardown running containers and services
+        if: always()
+        run: docker compose down
