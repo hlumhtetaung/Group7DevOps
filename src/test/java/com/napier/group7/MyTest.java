@@ -13,9 +13,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -258,10 +256,11 @@ public class MyTest {
     public void testApp_DisconnectAndSqlErrors() throws SQLException {
         WorldDatabaseConnectionApp app = new WorldDatabaseConnectionApp();
         assertDoesNotThrow(app::disconnect);
+        assertNull(app.getConnection());
 
         doThrow(new SQLException("close error")).when(connection).close();
         app.generateReport(connection, "localhost:3306", 0, 1);
-        assertNull(app.getConnection());
+        assertSame(connection, app.getConnection());
 
         Connection closedConnection = mock(Connection.class);
         when(closedConnection.isClosed()).thenThrow(new SQLException("check failed"));
