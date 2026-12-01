@@ -15,7 +15,7 @@ env:
   JAVA_DISTRIBUTION: "temurin"
   IMAGE_NAME: "devopsimage"
   DB_HOST: "127.0.0.1"
-  DB_PORT: "3306"
+  DB_PORT: "3307"
   DB_NAME: "world"
   DB_ROOT_PASSWORD: "password"
 
@@ -60,9 +60,9 @@ jobs:
           MYSQL_ROOT_PASSWORD: ${{ env.DB_ROOT_PASSWORD }}
           MYSQL_DATABASE: ${{ env.DB_NAME }}
         ports:
-          - 3306:3306
+          - 3307:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p${DB_ROOT_PASSWORD}"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -p${DB_ROOT_PASSWORD}"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
@@ -144,12 +144,20 @@ jobs:
           name: integration-coverage-exec
           path: target/integration-exec
 
-      - name: Generate JaCoCo report
+      - name: Merge coverage and generate JaCoCo report
         run: |
           mkdir -p target
-          if [ -f target/integration-exec/jacoco.exec ]; then
+          EXEC_FILES=""
+          if [ -f target/unit-exec/jacoco.exec ]; then
+            EXEC_FILES="$EXEC_FILES -Djacoco-merge.destFile=target/jacoco.exec"
+          fi
+          if [ -f target/unit-exec/jacoco.exec ] && [ -f target/integration-exec/jacoco.exec ]; then
+            mvn -B --no-transfer-progress jacoco:merge \
+              -Djacoco-merge.fileSet.includes="**/*.exec" \
+              -Djacoco-merge.destFile=target/jacoco.exec
+          elif [ -f target/integration-exec/jacoco.exec ]; then
             cp target/integration-exec/jacoco.exec target/jacoco.exec
-          else
+          elif [ -f target/unit-exec/jacoco.exec ]; then
             cp target/unit-exec/jacoco.exec target/jacoco.exec
           fi
           mvn -B --no-transfer-progress jacoco:report
