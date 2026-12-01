@@ -5,23 +5,25 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class TopPopulatedCities {
 
-    // Local test settings. The port matches docker-compose.yml (3307).
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final int DEFAULT_TOP_N = 10;
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con, int n) {
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected");
                 break;
@@ -40,12 +42,8 @@ public class TopPopulatedCities {
             return;
         }
 
-        // Get N from user input
-        int n = 10; // Default fallback
-        Scanner scanner = new Scanner(System.in);
-        System.out.print("Enter the number of top populated cities to view (N): ");
-        if (scanner.hasNextInt()) {
-            n = scanner.nextInt();
+        if (n <= 0) {
+            n = DEFAULT_TOP_N;
         }
 
         // SQL query joining city and country tables, ordered by population descending

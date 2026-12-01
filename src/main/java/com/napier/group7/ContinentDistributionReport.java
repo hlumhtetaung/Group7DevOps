@@ -8,20 +8,22 @@ import java.sql.Statement;
 
 public class ContinentDistributionReport {
 
-    // Local test settings. The port matches docker-compose.yml (3307).
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con) {
         int retries = 10;
 
         // Establish database connection with retry logic
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully");
                 break;

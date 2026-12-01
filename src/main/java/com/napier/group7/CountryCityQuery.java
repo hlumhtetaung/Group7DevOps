@@ -5,25 +5,20 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class CountryCityQuery {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_COUNTRY = "United Kingdom";
 
-    public static void main(String[] args) {
-        // Determine country input: check command-line arguments first, otherwise ask user
-        String targetCountry;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetCountry = args[0];
+    public static void generateReport(Connection con, String targetCountry) {
+        if (targetCountry == null || targetCountry.trim().isEmpty()) {
+            targetCountry = DEFAULT_COUNTRY;
         } else {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter Country Name or 3-letter Code (e.g., United Kingdom, FRA, Japan): ");
-            targetCountry = scanner.nextLine().trim();
+            targetCountry = targetCountry.trim();
         }
 
         if (targetCountry.isEmpty()) {
@@ -31,12 +26,15 @@ public class CountryCityQuery {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -56,8 +54,8 @@ public class CountryCityQuery {
         }
 
         /*
-         * US-B4 Query: All cities in a selected country ordered by population (largest to smallest).
-         * Matches against country.Name (e.g., 'United Kingdom') OR country.Code / city.CountryCode (e.g., 'GBR').
+- US-B4 Query: All cities in a selected country ordered by population (largest to smallest).
+- Matches against country.Name (e.g., 'United Kingdom') OR country.Code / city.CountryCode (e.g., 'GBR').
          */
         String sql = "SELECT city.Name, country.Name AS CountryName, city.District, city.Population " +
                 "FROM city " +

@@ -5,25 +5,20 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class City_Query {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_DISTRICT = "California";
 
-    public static void main(String[] args) {
-        // Determine district: check command-line arguments first, otherwise ask user
-        String targetDistrict;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetDistrict = args[0];
+    public static void generateReport(Connection con, String targetDistrict) {
+        if (targetDistrict == null || targetDistrict.trim().isEmpty()) {
+            targetDistrict = DEFAULT_DISTRICT;
         } else {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter District Name (e.g., Texas, Kabol, California): ");
-            targetDistrict = scanner.nextLine().trim();
+            targetDistrict = targetDistrict.trim();
         }
 
         if (targetDistrict.isEmpty()) {
@@ -31,12 +26,15 @@ public class City_Query {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;

@@ -5,23 +5,26 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class TopPopulatedCitiesInDistrict {
 
-    // Local test settings. The port matches docker-compose.yml (3307).
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_DISTRICT = "California";
+    private static final int DEFAULT_TOP_N = 10;
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con, String district, int n) {
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected");
                 break;
@@ -40,17 +43,16 @@ public class TopPopulatedCitiesInDistrict {
             return;
         }
 
-        Scanner scanner = new Scanner(System.in);
+        // Get district from parameter if provided, otherwise use default
+        if (district == null || district.trim().isEmpty()) {
+            district = DEFAULT_DISTRICT;
+        } else {
+            district = district.trim();
+        }
 
-        // Get district from user input
-        System.out.print("Enter the district name (e.g., California, England, Tokyo): ");
-        String district = scanner.nextLine().trim();
-
-        // Get N from user input
-        System.out.print("Enter the number of top populated cities to view (N): ");
-        int n = 10; // Default fallback
-        if (scanner.hasNextInt()) {
-            n = scanner.nextInt();
+        // Get N from parameter if positive, otherwise use default
+        if (n <= 0) {
+            n = DEFAULT_TOP_N;
         }
 
         // SQL query joining city and country, filtering by district, ordered by population descending
