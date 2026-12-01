@@ -486,5 +486,38 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "-5"}));
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "0"}));
     }
-    // some dummy comment
+
+    // --- Cases 24 to 26: Capital city reports (US-C1 to US-C3) ---
+
+    @Test
+    public void testCase24_AllCapitalCities() {
+        assertDoesNotThrow(() -> US_C1_AllCapitalCities.generateAllCapitalCitiesReport(connection));
+    }
+
+    @Test
+    public void testCase25_CapitalCitiesByContinent() {
+        assertDoesNotThrow(() -> US_C2_CapitalCitiesByContinent.generateCapitalCitiesByContinentReport(connection, "Asia"));
+    }
+
+    @Test
+    public void testCase26_CapitalCitiesByRegion() {
+        assertDoesNotThrow(() -> US_C3_CapitalCitiesByRegion.generateCapitalCitiesByRegionReport(connection, "Caribbean"));
+    }
+
+    // --- Cases 27 to 29: Top N capital city reports (US-C4 to US-C6) ---
+
+    @Test
+    public void testCase27_TopNCapitalCitiesWorldwide() {
+        assertDoesNotThrow(() -> US_C4_TopNCapitalCitiesWorldwide.generateTopNCapitalCitiesWorldwide(connection, 5));
+    }
+
+    @Test
+    public void testCase28_TopNCapitalCitiesByContinent() {
+        assertDoesNotThrow(() -> US_C5_TopNCapitalCitiesByContinent.generateTopNCapitalCitiesByContinentReport(connection, "Europe", 5));
+    }
+
+    @Test
+    public void testCase29_TopNCapitalCitiesByRegion() {
+        assertDoesNotThrow(() -> US_C6_TopNCapitalCitiesByRegion.generateTopNCapitalCitiesByRegionReport(connection, "Caribbean", 5));
+    }
 }
