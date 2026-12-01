@@ -4,8 +4,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -18,6 +20,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 public class MyTest {
@@ -411,6 +414,35 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldPopulationReport.generateReport(createCloseFailingConnection()));
     }
 
+    @Test
+    public void testDriverManagerFallback_WhenConnectionIsNullOrClosed() throws SQLException {
+        Connection fallbackCon = createPopulatedConnection(1, false);
+        try (MockedStatic<DriverManager> driverManager = mockStatic(DriverManager.class)) {
+            driverManager.when(() -> DriverManager.getConnection(anyString(), anyString(), anyString()))
+                    .thenReturn(fallbackCon);
+
+            assertDoesNotThrow(() -> City_Query.generateReport(null, "Tokyo"));
+            assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(null, "Asia"));
+            assertDoesNotThrow(() -> ContinentDistributionReport.generateReport(null));
+            assertDoesNotThrow(() -> ContinentPopulationReport.generateReport(null));
+            assertDoesNotThrow(() -> CountryCityQuery.generateReport(null, "Japan"));
+            assertDoesNotThrow(() -> CountryDistributionReport.generateReport(null));
+            assertDoesNotThrow(() -> RegionCitiesQuery.generateReport(null, "Caribbean"));
+            assertDoesNotThrow(() -> RegionDistributionReport.generateReport(null));
+            assertDoesNotThrow(() -> TopPopulatedCities.generateReport(null, 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(null, "Asia", 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(null, "Japan", 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(null, "Tokyo", 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(null, "Caribbean", 5));
+            assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(null, "Japan"));
+            assertDoesNotThrow(() -> US_E5_District_Population.generateReport(null, "Tokyo"));
+            assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(null, "Tokyo"));
+            assertDoesNotThrow(() -> US_F1_LanguageComparison.generateReport(null));
+            assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(null));
+            assertDoesNotThrow(() -> WorldPopulationReport.generateReport(null));
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 99})
     public void testApp_GenerateReportChoices(int choice) {
@@ -433,16 +465,26 @@ public class MyTest {
         when(closedConnection.isClosed()).thenThrow(new SQLException("check failed"));
         assertDoesNotThrow(() -> app.generateReport(closedConnection, "localhost:3306", 0, 1));
 
+        Connection fallbackCon = createPopulatedConnection(1, false);
+        try (MockedStatic<DriverManager> driverManager = mockStatic(DriverManager.class)) {
+            driverManager.when(() -> DriverManager.getConnection(anyString()))
+                    .thenReturn(fallbackCon);
+            WorldDatabaseConnectionApp connectedApp = new WorldDatabaseConnectionApp();
+            assertDoesNotThrow(() -> connectedApp.generateReport(null, "", 1, 1));
+            assertNull(connectedApp.getConnection());
+        }
+
         WorldDatabaseConnectionApp failedConnectApp = new WorldDatabaseConnectionApp();
         assertDoesNotThrow(() -> failedConnectApp.generateReport(null, "127.0.0.1:3399", 0, 1));
         assertNull(failedConnectApp.getConnection());
     }
 
     @Test
-    public void testApp_MainWithInvalidAndNegativeArgs() {
+    public void testApp_MainVariants() {
+        assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{}));
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "not-a-number"}));
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "-5"}));
-        assertEquals(1, 1);
+        assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "0"}));
     }
     // some dummy comment
 }
