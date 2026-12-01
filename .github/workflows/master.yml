@@ -124,6 +124,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -131,6 +133,9 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
+
+      - name: Compile classes for JaCoCo bytecode matching
+        run: mvn -B --no-transfer-progress test-compile
 
       - name: Download unit test coverage data
         uses: actions/download-artifact@v4
@@ -144,19 +149,68 @@ jobs:
           name: integration-coverage-exec
           path: target/integration-exec
 
-      - name: Generate JaCoCo report
+      - name: Generate merged JaCoCo report
         run: |
           mkdir -p target target/site/jacoco
-          ls -la target/unit-exec target/integration-exec 2>/dev/null || true
-          if [ -s target/integration-exec/jacoco.exec ]; then
+          rm -f target/jacoco.exec
+          ls -lh target/unit-exec target/integration-exec 2>/dev/null || true
+
+          if [ -s target/unit-exec/jacoco.exec ] && [ -s target/integration-exec/jacoco.exec ]; then
+            cat << 'EOF' > /tmp/jacoco-merge-pom.xml
+          <project xmlns="http://maven.apache.org/POM/4.0.0"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>temp</groupId>
+            <artifactId>jacoco-merge</artifactId>
+            <version>1.0</version>
+            <build>
+              <plugins>
+                <plugin>
+                  <groupId>org.jacoco</groupId>
+                  <artifactId>jacoco-maven-plugin</artifactId>
+                  <version>0.8.12</version>
+                  <executions>
+                    <execution>
+                      <goals>
+                        <goal>merge</goal>
+                      </goals>
+                      <configuration>
+                        <fileSets>
+                          <fileSet>
+                            <directory>${project.basedir}/target/unit-exec</directory>
+                            <includes>
+                              <include>jacoco.exec</include>
+                            </includes>
+                          </fileSet>
+                          <fileSet>
+                            <directory>${project.basedir}/target/integration-exec</directory>
+                            <includes>
+                              <include>jacoco.exec</include>
+                            </includes>
+                          </fileSet>
+                        </fileSets>
+                        <destFile>${project.basedir}/target/jacoco.exec</destFile>
+                      </configuration>
+                    </execution>
+                  </executions>
+                </plugin>
+              </plugins>
+            </build>
+          </project>
+          EOF
+            mvn -B --no-transfer-progress -f /tmp/jacoco-merge-pom.xml jacoco:merge
+          elif [ -s target/integration-exec/jacoco.exec ]; then
             cp target/integration-exec/jacoco.exec target/jacoco.exec
           elif [ -s target/unit-exec/jacoco.exec ]; then
             cp target/unit-exec/jacoco.exec target/jacoco.exec
           fi
+
           if [ -s target/jacoco.exec ]; then
-            mvn -B --no-transfer-progress -Djacoco.dataFile=target/jacoco.exec jacoco:report || true
+            mvn -B --no-transfer-progress -Djacoco.dataFile=target/jacoco.exec jacoco:report
           else
-            echo "No jacoco.exec data found; skipping report generation."
+            echo "No jacoco.exec data found."
+            exit 1
           fi
           ls -la target/site/jacoco/
 
@@ -173,6 +227,8 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: target/site/jacoco/jacoco.xml
+          head_commit: ${{ github.event.pull_request.head.sha || github.sha }}
+          verbose: true
           fail_ci_if_error: false
 
   build-jar-and-docker:
