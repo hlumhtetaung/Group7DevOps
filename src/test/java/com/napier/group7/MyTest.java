@@ -146,7 +146,7 @@ public class MyTest {
         assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(connection, "Caribbean", 5));
     }
 
-    // --- Cases 7 to 23 ---
+    // --- Cases 7 to 25 ---
 
     @Test
     public void testCase7_TotalPopNregion() {
@@ -233,10 +233,20 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldPopulationReport.generateReport(connection));
     }
 
-    // --- Empty ResultSets, SQL Exceptions, Dummy Scanner Prompts, and Menu Loop ---
+    @Test
+    public void testCase24_TopPopulatedCitiesInRegion() {
+        assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(connection, "Caribbean", 5));
+    }
 
     @Test
-    public void testEmptyResultSets() throws Exception {
+    public void testCase25_ContinentCitiesQuery() {
+        assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(connection, "Asia"));
+    }
+
+    // --- Empty ResultSets, SQL Exceptions, Scanner Fallbacks, and Runners ---
+
+    @Test
+    public void testEmptyResultSets() throws SQLException {
         when(mockResultSet.next()).thenReturn(false);
 
         assertDoesNotThrow(() -> {
@@ -246,6 +256,8 @@ public class MyTest {
             US_E6_CityPopulation.generateReport(connection, "Tokyo");
             TopPopulatedCities.generateReport(connection, 5);
             TopPopulatedCitiesInDistrict.generateReport(connection, "Tokyo", 5);
+            TopPopulatedCitiesInRegion.generateReport(connection, "Caribbean", 5);
+            ContinentCitiesQuery.generateReport(connection, "Asia");
             WorldCitiesQuery.generateReport(connection);
         });
     }
@@ -263,6 +275,8 @@ public class MyTest {
             US_F1_LanguageComparison.generateReport(connection);
             TopPopulatedCities.generateReport(connection, 5);
             TopPopulatedCitiesInDistrict.generateReport(connection, "Tokyo", 5);
+            TopPopulatedCitiesInRegion.generateReport(connection, "Caribbean", 5);
+            ContinentCitiesQuery.generateReport(connection, "Asia");
             WorldCitiesQuery.generateReport(connection);
             WorldPopulationReport.generateReport(connection);
         });
@@ -273,6 +287,15 @@ public class MyTest {
 
     @Test
     public void testDummyScannerPromptFallbacks() {
+        withScannerInput("Caribbean\n5\n", () ->
+                assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(connection, "", 0)));
+
+        withScannerInput("Europe\n", () ->
+                assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(connection, "")));
+
+        withScannerInput("\n", () ->
+                assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(connection, null)));
+
         String districtAndLimitInputs = String.join("\n",
                 "Tokyo",
                 "5",
@@ -294,11 +317,19 @@ public class MyTest {
     }
 
     @Test
+    public void testReportTestRunnerConnectionFailure() {
+        withScannerInput("0\n", () -> assertDoesNotThrow(ReportTestRunner::runReports));
+    }
+
+    @Test
     public void testDummyScannerMenuInputs() {
         String menuInputs = String.join("\n",
                 "",
                 "invalid",
                 "999",
+                "1",
+                "Asia",
+                "5",
                 "0"
         ) + "\n";
 
