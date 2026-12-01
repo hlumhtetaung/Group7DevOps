@@ -33,7 +33,7 @@ jobs:
         if: failure()
         run: cat target/surefire-reports/*.txt
 
-      - name: Save Unit Test JaCoCo Execution Data
+      - name: Upload Unit Test JaCoCo Execution Data
         uses: actions/upload-artifact@v4
         with:
           name: jacoco-unit-exec
@@ -91,9 +91,8 @@ jobs:
 
       - name: Merge Unit & Integration JaCoCo Data and Generate Report
         run: |
-          mv target/jacoco-unit/jacoco.exec target/jacoco-unit.exec
-          mvn jacoco:merge -Djacoco.destFile=target/jacoco-merged.exec
-          mvn jacoco:report -Djacoco.dataFile=target/jacoco-merged.exec
+          cp target/jacoco-unit/jacoco.exec target/jacoco-unit.exec
+          mvn jacoco:merge@merge jacoco:report@report
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
