@@ -433,8 +433,9 @@ public class MyTest {
         when(closedConnection.isClosed()).thenThrow(new SQLException("check failed"));
         assertDoesNotThrow(() -> app.generateReport(closedConnection, "localhost:3306", 0, 1));
 
-        assertDoesNotThrow(() -> app.generateReport(null, null, 0, 1));
-        assertNull(app.getConnection());
+        WorldDatabaseConnectionApp failedConnectApp = new WorldDatabaseConnectionApp();
+        assertDoesNotThrow(() -> failedConnectApp.generateReport(null, "127.0.0.1:3399", 0, 1));
+        assertNull(failedConnectApp.getConnection());
     }
 
     @Test
