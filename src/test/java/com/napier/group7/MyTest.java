@@ -26,15 +26,19 @@ public class MyTest {
 
     @BeforeEach
     public void setUp() throws SQLException {
-        connection = mock(Connection.class);
+        connection = createPopulatedConnection(2, false);
+    }
+
+    private Connection createPopulatedConnection(int rowCount, boolean nullCapital) throws SQLException {
+        Connection con = mock(Connection.class);
         Statement mockStatement = mock(Statement.class);
         PreparedStatement mockPreparedStatement = mock(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
         ResultSetMetaData mockMetaData = mock(ResultSetMetaData.class);
 
-        when(connection.isClosed()).thenReturn(false);
-        when(connection.createStatement()).thenReturn(mockStatement);
-        when(connection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
+        when(con.isClosed()).thenReturn(false);
+        when(con.createStatement()).thenReturn(mockStatement);
+        when(con.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
 
         AtomicInteger rowCounter = new AtomicInteger(0);
         when(mockStatement.executeQuery(anyString())).thenAnswer(inv -> {
@@ -45,7 +49,7 @@ public class MyTest {
             rowCounter.set(0);
             return mockResultSet;
         });
-        when(mockResultSet.next()).thenAnswer(inv -> rowCounter.getAndIncrement() < 2);
+        when(mockResultSet.next()).thenAnswer(inv -> rowCounter.getAndIncrement() < rowCount);
 
         when(mockResultSet.getMetaData()).thenReturn(mockMetaData);
         when(mockMetaData.getColumnCount()).thenReturn(5);
@@ -74,7 +78,11 @@ public class MyTest {
         when(mockResultSet.getLong("TotalSpeakers")).thenReturn(1300000000L, 400000000L, 350000000L);
         when(mockResultSet.getLong("WorldPopulation")).thenReturn(6000000000L);
 
-        when(mockResultSet.getString("Capital")).thenReturn("Tokyo", "Paris", "Havana");
+        if (nullCapital) {
+            when(mockResultSet.getString("Capital")).thenReturn(null);
+        } else {
+            when(mockResultSet.getString("Capital")).thenReturn("Tokyo", "Paris", "Havana");
+        }
         when(mockResultSet.getString("Country")).thenReturn("Japan", "France", "Cuba");
         when(mockResultSet.getString("District")).thenReturn("Tokyo", "Île-de-France", "La Habana");
         when(mockResultSet.getString("Language")).thenReturn("Japanese", "French", "Spanish");
@@ -82,6 +90,27 @@ public class MyTest {
         when(mockResultSet.getDouble("UrbanPercentage")).thenReturn(60.0, 66.67, 62.5);
         when(mockResultSet.getDouble("RuralPercentage")).thenReturn(40.0, 33.33, 37.5);
         when(mockResultSet.getDouble("WorldPercentage")).thenReturn(21.67, 6.67, 5.83);
+
+        return con;
+    }
+
+    private Connection createFailingQueryConnection() throws SQLException {
+        Connection con = mock(Connection.class);
+        Statement mockStatement = mock(Statement.class);
+        PreparedStatement mockPreparedStatement = mock(PreparedStatement.class);
+
+        when(con.isClosed()).thenReturn(false);
+        when(con.createStatement()).thenReturn(mockStatement);
+        when(con.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
+        when(mockStatement.executeQuery(anyString())).thenThrow(new SQLException("statement failed"));
+        when(mockPreparedStatement.executeQuery()).thenThrow(new SQLException("prepared query failed"));
+        return con;
+    }
+
+    private Connection createCloseFailingConnection() throws SQLException {
+        Connection con = createPopulatedConnection(1, false);
+        doThrow(new SQLException("close failed")).when(con).close();
+        return con;
     }
 
     @Test
@@ -244,6 +273,144 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(connection));
     }
 
+    @Test
+    public void testProvidedReports_DefaultsAndNonPositiveLimits() throws SQLException {
+        assertDoesNotThrow(() -> City_Query.generateReport(createPopulatedConnection(1, false), null));
+        assertDoesNotThrow(() -> City_Query.generateReport(createPopulatedConnection(1, false), "  California  "));
+
+        assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(createPopulatedConnection(1, false), ""));
+        assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(createPopulatedConnection(1, false), "  Europe  "));
+
+        assertDoesNotThrow(() -> CountryCityQuery.generateReport(createPopulatedConnection(1, false), null));
+        assertDoesNotThrow(() -> CountryCityQuery.generateReport(createPopulatedConnection(1, false), "  GBR  "));
+
+        assertDoesNotThrow(() -> RegionCitiesQuery.generateReport(createPopulatedConnection(1, false), "   "));
+        assertDoesNotThrow(() -> RegionCitiesQuery.generateReport(createPopulatedConnection(1, false), "  Southeast Asia  "));
+
+        assertDoesNotThrow(() -> TopPopulatedCities.generateReport(createPopulatedConnection(1, false), 0));
+        assertDoesNotThrow(() -> TopPopulatedCities.generateReport(createPopulatedConnection(1, false), -3));
+
+        assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(createPopulatedConnection(1, false), null, 0));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(createPopulatedConnection(1, false), "  Asia  ", -1));
+
+        assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(createPopulatedConnection(1, false), null, 0));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(createPopulatedConnection(1, false), "  Japan  ", -2));
+
+        assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(createPopulatedConnection(1, false), "", 0));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(createPopulatedConnection(1, false), "  California  ", -1));
+
+        assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(createPopulatedConnection(1, false), null, 0));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(createPopulatedConnection(1, false), "  Southeast Asia  ", -1));
+
+        assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(createPopulatedConnection(1, false), null));
+        assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(createPopulatedConnection(1, false), "  Japan  "));
+
+        assertDoesNotThrow(() -> US_E5_District_Population.generateReport(createPopulatedConnection(1, false), ""));
+        assertDoesNotThrow(() -> US_E5_District_Population.generateReport(createPopulatedConnection(1, false), "  Tokyo  "));
+
+        assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createPopulatedConnection(1, false), null));
+        assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createPopulatedConnection(1, false), "  London  "));
+        assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createPopulatedConnection(2, false), "Springfield"));
+    }
+
+    @Test
+    public void testCountryReports_NullInputsAndNullCapitals() throws SQLException {
+        assertDoesNotThrow(() -> US_A1_AllCountries.generateAllCountriesReport(createPopulatedConnection(1, true)));
+
+        assertDoesNotThrow(() -> US_A2_CountriesByContinent.generateCountriesByContinentReport(null, "Asia"));
+        assertDoesNotThrow(() -> US_A2_CountriesByContinent.generateCountriesByContinentReport(connection, "   "));
+        assertDoesNotThrow(() -> US_A2_CountriesByContinent.generateCountriesByContinentReport(createPopulatedConnection(1, true), "Asia"));
+        assertDoesNotThrow(() -> US_A2_CountriesByContinent.generateCountriesByContinentReport(createPopulatedConnection(0, false), "Antarctica"));
+
+        assertDoesNotThrow(() -> US_A3_CountriesByRegion.generateCountriesByRegionReport(null, "Caribbean"));
+        assertDoesNotThrow(() -> US_A3_CountriesByRegion.generateCountriesByRegionReport(connection, "   "));
+        assertDoesNotThrow(() -> US_A3_CountriesByRegion.generateCountriesByRegionReport(createPopulatedConnection(1, true), "  Caribbean  "));
+        assertDoesNotThrow(() -> US_A3_CountriesByRegion.generateCountriesByRegionReport(createPopulatedConnection(0, false), "UnknownRegion"));
+
+        assertDoesNotThrow(() -> US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(null, 5));
+        assertDoesNotThrow(() -> US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(connection, 0));
+        assertDoesNotThrow(() -> US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(createPopulatedConnection(1, true), 5));
+
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(null, "Europe", 5));
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(connection, "", 5));
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(connection, "Europe", 0));
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(createPopulatedConnection(1, true), "  Europe  ", 5));
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(createPopulatedConnection(0, false), "Antarctica", 5));
+
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(null, "Caribbean", 5));
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(connection, "", 5));
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(connection, "Caribbean", -1));
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(createPopulatedConnection(1, true), "  Caribbean  ", 5));
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(createPopulatedConnection(0, false), "UnknownRegion", 5));
+    }
+
+    @Test
+    public void testProvidedReports_EmptyResultSets() throws SQLException {
+        assertDoesNotThrow(() -> City_Query.generateReport(createPopulatedConnection(0, false), "UnknownDistrict"));
+        assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(createPopulatedConnection(0, false), "Antarctica"));
+        assertDoesNotThrow(() -> ContinentDistributionReport.generateReport(createPopulatedConnection(0, false)));
+        assertDoesNotThrow(() -> ContinentPopulationReport.generateReport(createPopulatedConnection(0, false)));
+        assertDoesNotThrow(() -> CountryCityQuery.generateReport(createPopulatedConnection(0, false), "Atlantis"));
+        assertDoesNotThrow(() -> CountryDistributionReport.generateReport(createPopulatedConnection(0, false)));
+        assertDoesNotThrow(() -> RegionCitiesQuery.generateReport(createPopulatedConnection(0, false), "UnknownRegion"));
+        assertDoesNotThrow(() -> RegionDistributionReport.generateReport(createPopulatedConnection(0, false)));
+        assertDoesNotThrow(() -> TopPopulatedCities.generateReport(createPopulatedConnection(0, false), 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(createPopulatedConnection(0, false), "Asia", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(createPopulatedConnection(0, false), "Atlantis", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(createPopulatedConnection(0, false), "UnknownDistrict", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(createPopulatedConnection(0, false), "UnknownRegion", 5));
+        assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(createPopulatedConnection(0, false), "Atlantis"));
+        assertDoesNotThrow(() -> US_E5_District_Population.generateReport(createPopulatedConnection(0, false), "UnknownDistrict"));
+        assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createPopulatedConnection(0, false), "AtlantisCity"));
+        assertDoesNotThrow(() -> US_F1_LanguageComparison.generateReport(createPopulatedConnection(0, false)));
+        assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(createPopulatedConnection(0, false)));
+        assertDoesNotThrow(() -> WorldPopulationReport.generateReport(createPopulatedConnection(0, false)));
+    }
+
+    @Test
+    public void testProvidedReports_SqlExceptionsOnQueryAndClose() throws SQLException {
+        assertDoesNotThrow(() -> City_Query.generateReport(createFailingQueryConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(createFailingQueryConnection(), "Asia"));
+        assertDoesNotThrow(() -> ContinentDistributionReport.generateReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> ContinentPopulationReport.generateReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> CountryCityQuery.generateReport(createFailingQueryConnection(), "Japan"));
+        assertDoesNotThrow(() -> CountryDistributionReport.generateReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> RegionCitiesQuery.generateReport(createFailingQueryConnection(), "Caribbean"));
+        assertDoesNotThrow(() -> RegionDistributionReport.generateReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> TopPopulatedCities.generateReport(createFailingQueryConnection(), 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(createFailingQueryConnection(), "Asia", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(createFailingQueryConnection(), "Japan", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(createFailingQueryConnection(), "Tokyo", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(createFailingQueryConnection(), "Caribbean", 5));
+        assertDoesNotThrow(() -> US_A1_AllCountries.generateAllCountriesReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> US_A2_CountriesByContinent.generateCountriesByContinentReport(createFailingQueryConnection(), "Asia"));
+        assertDoesNotThrow(() -> US_A3_CountriesByRegion.generateCountriesByRegionReport(createFailingQueryConnection(), "Caribbean"));
+        assertDoesNotThrow(() -> US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(createFailingQueryConnection(), 5));
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(createFailingQueryConnection(), "Europe", 5));
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(createFailingQueryConnection(), "Caribbean", 5));
+        assertThrows(SQLException.class, () -> US_E4_PopulationOfNCountry.generateReport(createFailingQueryConnection(), "Japan"));
+        assertDoesNotThrow(() -> US_E5_District_Population.generateReport(createFailingQueryConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createFailingQueryConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> US_F1_LanguageComparison.generateReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(createFailingQueryConnection()));
+        assertDoesNotThrow(() -> WorldPopulationReport.generateReport(createFailingQueryConnection()));
+
+        assertDoesNotThrow(() -> City_Query.generateReport(createCloseFailingConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> ContinentDistributionReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> ContinentPopulationReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> CountryDistributionReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> RegionDistributionReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(createCloseFailingConnection(), "Japan", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(createCloseFailingConnection(), "Tokyo", 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(createCloseFailingConnection(), "Caribbean", 5));
+        assertThrows(SQLException.class, () -> US_E4_PopulationOfNCountry.generateReport(createCloseFailingConnection(), "Japan"));
+        assertDoesNotThrow(() -> US_E5_District_Population.generateReport(createCloseFailingConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createCloseFailingConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> US_F1_LanguageComparison.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> WorldPopulationReport.generateReport(createCloseFailingConnection()));
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 99})
     public void testApp_GenerateReportChoices(int choice) {
@@ -265,6 +432,9 @@ public class MyTest {
         Connection closedConnection = mock(Connection.class);
         when(closedConnection.isClosed()).thenThrow(new SQLException("check failed"));
         assertDoesNotThrow(() -> app.generateReport(closedConnection, "localhost:3306", 0, 1));
+
+        assertDoesNotThrow(() -> app.generateReport(null, null, 0, 1));
+        assertNull(app.getConnection());
     }
 
     @Test
