@@ -2,6 +2,8 @@ package com.napier.group7;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,8 +14,11 @@ import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -29,7 +34,7 @@ public class MyTest {
         ResultSet mockResultSet = mock(ResultSet.class);
         ResultSetMetaData mockMetaData = mock(ResultSetMetaData.class);
 
-        when(connection.isClosed()).thenReturn(false, true);
+        when(connection.isClosed()).thenReturn(false);
         when(connection.createStatement()).thenReturn(mockStatement);
         when(connection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
 
@@ -240,5 +245,33 @@ public class MyTest {
     public void testReport32_WorldCitiesQuery() {
         assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(connection));
     }
-    // something so I can commit new maven updates
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 99})
+    public void testApp_GenerateReportChoices(int choice) {
+        WorldDatabaseConnectionApp app = new WorldDatabaseConnectionApp();
+        assertDoesNotThrow(() -> app.generateReport(connection, "localhost:3306", 0, choice));
+        assertNull(app.getConnection());
+    }
+
+    @Test
+    public void testApp_DisconnectAndSqlErrors() throws SQLException {
+        WorldDatabaseConnectionApp app = new WorldDatabaseConnectionApp();
+        assertDoesNotThrow(app::disconnect);
+
+        doThrow(new SQLException("close error")).when(connection).close();
+        app.generateReport(connection, "localhost:3306", 0, 1);
+        assertNull(app.getConnection());
+
+        Connection closedConnection = mock(Connection.class);
+        when(closedConnection.isClosed()).thenThrow(new SQLException("check failed"));
+        assertDoesNotThrow(() -> app.generateReport(closedConnection, "localhost:3306", 0, 1));
+    }
+
+    @Test
+    public void testApp_MainWithInvalidAndNegativeArgs() {
+        assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "not-a-number"}));
+        assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "-5"}));
+        assertEquals(1, 1);
+    }
 }

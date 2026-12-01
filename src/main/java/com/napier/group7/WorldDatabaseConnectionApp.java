@@ -91,6 +91,10 @@ public class WorldDatabaseConnectionApp {
     }
 
     public void generateReport(Connection connection, String location, int delayMillis) {
+        generateReport(connection, location, delayMillis, SELECTED_REPORT);
+    }
+
+    public void generateReport(Connection connection, String location, int delayMillis, int reportChoice) {
         try {
             if (connection == null || connection.isClosed()) {
                 String targetLocation = (location == null || location.trim().isEmpty())
@@ -121,112 +125,115 @@ public class WorldDatabaseConnectionApp {
             }
 
             System.out.println("\nWORLD DATABASE REPORTING SYSTEM");
-            System.out.println("Selected report option: " + SELECTED_REPORT);
-
-            switch (SELECTED_REPORT) {
-                case 1:
-                    US_A1_AllCountries.generateAllCountriesReport(connection);
-                    break;
-                case 2:
-                    US_A2_CountriesByContinent
-                            .generateCountriesByContinentReport(connection, DEFAULT_CONTINENT);
-                    break;
-                case 3:
-                    US_A3_CountriesByRegion
-                            .generateCountriesByRegionReport(connection, DEFAULT_REGION);
-                    break;
-                case 4:
-                    US_A4_TopNCountriesWorldwide
-                            .generateTopNCountriesWorldwide(connection, DEFAULT_TOP_N);
-                    break;
-                case 5:
-                    US_A5_TopNCountriesByContinent
-                            .generateTopNCountriesByContinentReport(
-                                    connection, DEFAULT_CONTINENT, DEFAULT_TOP_N);
-                    break;
-                case 6:
-                    US_A6_TopNCountriesByRegion
-                            .generateTopNCountriesByRegionReport(
-                                    connection, DEFAULT_REGION, DEFAULT_TOP_N);
-                    break;
-                case 7:
-                    US_E3_TotalPopNregion.generateReport(connection, DEFAULT_REGION);
-                    break;
-                case 8:
-                    try {
-                        US_E4_PopulationOfNCountry.generateReport(connection, DEFAULT_COUNTRY);
-                    } catch (SQLException e) {
-                        System.out.println("Report failed: " + e.getMessage());
-                    }
-                    break;
-                case 9:
-                    try {
-                        US_E5_District_Population.generateReport(connection, DEFAULT_DISTRICT);
-                    } catch (SQLException e) {
-                        System.out.println("Report failed: " + e.getMessage());
-                    }
-                    break;
-                case 10:
-                    try {
-                        US_E6_CityPopulation.generateReport(connection, DEFAULT_CITY);
-                    } catch (SQLException e) {
-                        System.out.println("Report failed: " + e.getMessage());
-                    }
-                    break;
-                case 11:
-                    US_F1_LanguageComparison.generateReport(connection);
-                    break;
-                case 12:
-                    ContinentDistributionReport.generateReport(connection);
-                    break;
-                case 13:
-                    RegionDistributionReport.generateReport(connection);
-                    break;
-                case 14:
-                    CountryCityQuery.generateReport(connection, DEFAULT_COUNTRY);
-                    break;
-                case 15:
-                    RegionCitiesQuery.generateReport(connection, DEFAULT_REGION);
-                    break;
-                case 16:
-                    City_Query.generateReport(connection, DEFAULT_CITY);
-                    break;
-                case 17:
-                    TopPopulatedCities.generateReport(connection, DEFAULT_TOP_N);
-                    break;
-                case 18:
-                    TopPopulatedCitiesInContinent
-                            .generateReport(connection, DEFAULT_CONTINENT, DEFAULT_TOP_N);
-                    break;
-                case 19:
-                    ContinentPopulationReport.generateReport(connection);
-                    break;
-                case 20:
-                    CountryDistributionReport.generateReport(connection);
-                    break;
-                case 21:
-                    TopPopulatedCitiesInCountry
-                            .generateReport(connection, DEFAULT_COUNTRY, DEFAULT_TOP_N);
-                    break;
-                case 22:
-                    TopPopulatedCitiesInDistrict
-                            .generateReport(connection, DEFAULT_DISTRICT, DEFAULT_TOP_N);
-                    break;
-                case 23:
-                    WorldPopulationReport.generateReport(connection);
-                    break;
-                case 0:
-                    System.out.println("Exiting application...");
-                    break;
-                default:
-                    System.out.println("Invalid choice.");
-            }
+            System.out.println("Selected report option: " + reportChoice);
+            executeSelectedReport(connection, reportChoice);
 
         } catch (SQLException e) {
             System.out.println("Database query failed: " + e.getMessage());
 
         } finally {
             disconnect();
+        }
+    }
+
+    void executeSelectedReport(Connection connection, int reportChoice) throws SQLException {
+        switch (reportChoice) {
+            case 1:
+                US_A1_AllCountries.generateAllCountriesReport(connection);
+                break;
+            case 2:
+                US_A2_CountriesByContinent
+                        .generateCountriesByContinentReport(connection, DEFAULT_CONTINENT);
+                break;
+            case 3:
+                US_A3_CountriesByRegion
+                        .generateCountriesByRegionReport(connection, DEFAULT_REGION);
+                break;
+            case 4:
+                US_A4_TopNCountriesWorldwide
+                        .generateTopNCountriesWorldwide(connection, DEFAULT_TOP_N);
+                break;
+            case 5:
+                US_A5_TopNCountriesByContinent
+                        .generateTopNCountriesByContinentReport(
+                                connection, DEFAULT_CONTINENT, DEFAULT_TOP_N);
+                break;
+            case 6:
+                US_A6_TopNCountriesByRegion
+                        .generateTopNCountriesByRegionReport(
+                                connection, DEFAULT_REGION, DEFAULT_TOP_N);
+                break;
+            case 7:
+                US_E3_TotalPopNregion.generateReport(connection, DEFAULT_REGION);
+                break;
+            case 8:
+                try {
+                    US_E4_PopulationOfNCountry.generateReport(connection, DEFAULT_COUNTRY);
+                } catch (SQLException e) {
+                    System.out.println("Report failed: " + e.getMessage());
+                }
+                break;
+            case 9:
+                try {
+                    US_E5_District_Population.generateReport(connection, DEFAULT_DISTRICT);
+                } catch (SQLException e) {
+                    System.out.println("Report failed: " + e.getMessage());
+                }
+                break;
+            case 10:
+                try {
+                    US_E6_CityPopulation.generateReport(connection, DEFAULT_CITY);
+                } catch (SQLException e) {
+                    System.out.println("Report failed: " + e.getMessage());
+                }
+                break;
+            case 11:
+                US_F1_LanguageComparison.generateReport(connection);
+                break;
+            case 12:
+                ContinentDistributionReport.generateReport(connection);
+                break;
+            case 13:
+                RegionDistributionReport.generateReport(connection);
+                break;
+            case 14:
+                CountryCityQuery.generateReport(connection, DEFAULT_COUNTRY);
+                break;
+            case 15:
+                RegionCitiesQuery.generateReport(connection, DEFAULT_REGION);
+                break;
+            case 16:
+                City_Query.generateReport(connection, DEFAULT_CITY);
+                break;
+            case 17:
+                TopPopulatedCities.generateReport(connection, DEFAULT_TOP_N);
+                break;
+            case 18:
+                TopPopulatedCitiesInContinent
+                        .generateReport(connection, DEFAULT_CONTINENT, DEFAULT_TOP_N);
+                break;
+            case 19:
+                ContinentPopulationReport.generateReport(connection);
+                break;
+            case 20:
+                CountryDistributionReport.generateReport(connection);
+                break;
+            case 21:
+                TopPopulatedCitiesInCountry
+                        .generateReport(connection, DEFAULT_COUNTRY, DEFAULT_TOP_N);
+                break;
+            case 22:
+                TopPopulatedCitiesInDistrict
+                        .generateReport(connection, DEFAULT_DISTRICT, DEFAULT_TOP_N);
+                break;
+            case 23:
+                WorldPopulationReport.generateReport(connection);
+                break;
+            case 0:
+                System.out.println("Exiting application...");
+                break;
+            default:
+                System.out.println("Invalid choice.");
         }
     }
 }
