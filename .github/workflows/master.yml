@@ -156,50 +156,15 @@ jobs:
           ls -lh target/unit-exec target/integration-exec 2>/dev/null || true
 
           if [ -s target/unit-exec/jacoco.exec ] && [ -s target/integration-exec/jacoco.exec ]; then
-            cat << 'EOF' > /tmp/jacoco-merge-pom.xml
-          <project xmlns="http://maven.apache.org/POM/4.0.0"
-                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-            <modelVersion>4.0.0</modelVersion>
-            <groupId>temp</groupId>
-            <artifactId>jacoco-merge</artifactId>
-            <version>1.0</version>
-            <build>
-              <plugins>
-                <plugin>
-                  <groupId>org.jacoco</groupId>
-                  <artifactId>jacoco-maven-plugin</artifactId>
-                  <version>0.8.12</version>
-                  <executions>
-                    <execution>
-                      <goals>
-                        <goal>merge</goal>
-                      </goals>
-                      <configuration>
-                        <fileSets>
-                          <fileSet>
-                            <directory>${project.basedir}/target/unit-exec</directory>
-                            <includes>
-                              <include>jacoco.exec</include>
-                            </includes>
-                          </fileSet>
-                          <fileSet>
-                            <directory>${project.basedir}/target/integration-exec</directory>
-                            <includes>
-                              <include>jacoco.exec</include>
-                            </includes>
-                          </fileSet>
-                        </fileSets>
-                        <destFile>${project.basedir}/target/jacoco.exec</destFile>
-                      </configuration>
-                    </execution>
-                  </executions>
-                </plugin>
-              </plugins>
-            </build>
-          </project>
-          EOF
-            mvn -B --no-transfer-progress -f /tmp/jacoco-merge-pom.xml jacoco:merge
+            CLI_JAR="$HOME/.m2/repository/org/jacoco/org.jacoco.cli/0.8.12/org.jacoco.cli-0.8.12-nodeps.jar"
+            if [ ! -f "$CLI_JAR" ]; then
+              mvn -B --no-transfer-progress org.apache.maven.plugins:maven-dependency-plugin:3.6.1:get \
+                -Dartifact=org.jacoco:org.jacoco.cli:0.8.12:jar:nodeps
+            fi
+            java -jar "$CLI_JAR" merge \
+              target/unit-exec/jacoco.exec \
+              target/integration-exec/jacoco.exec \
+              --destfile target/jacoco.exec
           elif [ -s target/integration-exec/jacoco.exec ]; then
             cp target/integration-exec/jacoco.exec target/jacoco.exec
           elif [ -s target/unit-exec/jacoco.exec ]; then
