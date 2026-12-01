@@ -152,8 +152,7 @@ jobs:
       - name: Generate merged JaCoCo report
         run: |
           mkdir -p target target/site/jacoco
-          rm -f target/jacoco.exec
-          ls -lh target/unit-exec target/integration-exec 2>/dev/null || true
+          rm -f target/jacoco.exec target/jacoco-merged.exec
 
           if [ -s target/unit-exec/jacoco.exec ] && [ -s target/integration-exec/jacoco.exec ]; then
             CLI_JAR="$HOME/.m2/repository/org/jacoco/org.jacoco.cli/0.8.12/org.jacoco.cli-0.8.12-nodeps.jar"
@@ -164,20 +163,23 @@ jobs:
             java -jar "$CLI_JAR" merge \
               target/unit-exec/jacoco.exec \
               target/integration-exec/jacoco.exec \
-              --destfile target/jacoco.exec
+              --destfile target/jacoco-merged.exec
           elif [ -s target/integration-exec/jacoco.exec ]; then
-            cp target/integration-exec/jacoco.exec target/jacoco.exec
+            cp target/integration-exec/jacoco.exec target/jacoco-merged.exec
           elif [ -s target/unit-exec/jacoco.exec ]; then
-            cp target/unit-exec/jacoco.exec target/jacoco.exec
-          fi
-
-          if [ -s target/jacoco.exec ]; then
-            mvn -B --no-transfer-progress -Djacoco.dataFile=target/jacoco.exec jacoco:report
+            cp target/unit-exec/jacoco.exec target/jacoco-merged.exec
           else
             echo "No jacoco.exec data found."
             exit 1
           fi
+
+          mvn -B --no-transfer-progress jacoco:report@report
+
           ls -la target/site/jacoco/
+          if [ ! -s target/site/jacoco/jacoco.xml ]; then
+            echo "ERROR: target/site/jacoco/jacoco.xml was not generated!"
+            exit 1
+          fi
 
       - name: Upload JaCoCo report artifact
         if: always()
@@ -192,9 +194,8 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: target/site/jacoco/jacoco.xml
-          head_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           verbose: true
-          fail_ci_if_error: false
+          fail_ci_if_error: true
 
   build-jar-and-docker:
     name: Build JAR and Docker Image
