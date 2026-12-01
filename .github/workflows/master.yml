@@ -186,8 +186,16 @@ jobs:
       - name: Spin up application and database services via Docker Compose
         run: docker compose up -d
 
-      - name: Delay for container bootstrap and DB readiness
-        run: sleep 10
+      - name: Wait for Database Readiness in Compose
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose exec -T db mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent 2>/dev/null; then
+              echo "Compose MySQL is ready!"
+              break
+            fi
+            echo "Waiting for Compose MySQL... ($i)"
+            sleep 2
+          done
 
       - name: Test and Verify Database Connection Success
         run: |
