@@ -14,6 +14,10 @@ env:
   JAVA_VERSION: "21"
   JAVA_DISTRIBUTION: "temurin"
   APP_IMAGE_NAME: "devopsimage"
+  MYSQL_HOST: "127.0.0.1"
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: "world"
+  MYSQL_ROOT_PASSWORD: "password"
 
 jobs:
   unit-tests:
@@ -32,8 +36,8 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Run unit test suite (excluding AppIntegrationTest)
-        run: mvn "-Dtest=!com.napier.group7.AppIntegrationTest" test
+      - name: Run unit tests with JaCoCo agent (excluding AppIntegrationTest)
+        run: mvn -B --no-transfer-progress jacoco:prepare-agent "-Dtest=!com.napier.group7.AppIntegrationTest" test
 
       - name: Print unit test failure reports
         if: failure()
@@ -51,10 +55,84 @@ jobs:
           path: target/jacoco.exec
           if-no-files-found: error
 
+  integration-tests:
+    name: DB Check & Integration Tests
+    runs-on: ubuntu-22.04
+    needs: unit-tests
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE: ${{ env.MYSQL_DATABASE }}
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: maven
+
+      - name: Install MySQL client and verify DB connection
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
+          for i in $(seq 1 30); do
+            if mysqladmin ping -h "${{ env.MYSQL_HOST }}" -P "${{ env.MYSQL_PORT }}" -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent; then
+              echo "MySQL is reachable on ${{ env.MYSQL_HOST }}:${{ env.MYSQL_PORT }}"
+              break
+            fi
+            echo "Waiting for MySQL... ($i/30)"
+            sleep 2
+          done
+          mysql -h "${{ env.MYSQL_HOST }}" -P "${{ env.MYSQL_PORT }}" -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" -e "SELECT 1 AS db_connection_ok; SHOW DATABASES;"
+
+      - name: Initialize world schema/data if SQL file exists in repository
+        run: |
+          SQL_FILE=$(find . -maxdepth 3 -iname "*world*.sql" | head -n 1 || true)
+          if [ -n "$SQL_FILE" ]; then
+            echo "Loading SQL dump from: $SQL_FILE"
+            mysql -h "${{ env.MYSQL_HOST }}" -P "${{ env.MYSQL_PORT }}" -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" "${{ env.MYSQL_DATABASE }}" < "$SQL_FILE"
+          else
+            echo "No *world*.sql file found in repo root/subfolders; assuming schema is already initialized or managed by tests."
+          fi
+
+      - name: Run integration test suite (AppIntegrationTest) with JaCoCo agent
+        run: mvn -B --no-transfer-progress jacoco:prepare-agent -Dtest=com.napier.group7.AppIntegrationTest -DfailIfNoTests=false test
+
+      - name: Print integration test failure reports
+        if: failure()
+        run: |
+          if ls target/surefire-reports/*.txt 1>/dev/null 2>&1; then
+            cat target/surefire-reports/*.txt
+          else
+            echo "No Surefire text reports found."
+          fi
+
+      - name: Upload integration JaCoCo execution data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-integration-exec
+          path: target/jacoco.exec
+          if-no-files-found: ignore
+
   code-coverage:
     name: Code Coverage & Codecov
     runs-on: ubuntu-22.04
-    needs: unit-tests
+    needs: [unit-tests, integration-tests]
     timeout-minutes: 15
 
     steps:
@@ -68,9 +146,27 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Run tests and generate JaCoCo XML and HTML report
+      - name: Download unit JaCoCo execution data
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-unit-exec
+          path: target/jacoco-unit
+
+      - name: Download integration JaCoCo execution data
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-integration-exec
+          path: target/jacoco-integration
+
+      - name: Generate JaCoCo XML and HTML report
         run: |
-          mvn "-Dtest=!com.napier.group7.AppIntegrationTest" test jacoco:report
+          mkdir -p target
+          if [ -f target/jacoco-integration/jacoco.exec ]; then
+            cp target/jacoco-integration/jacoco.exec target/jacoco.exec
+          else
+            cp target/jacoco-unit/jacoco.exec target/jacoco.exec
+          fi
+          mvn -B --no-transfer-progress jacoco:report
           test -f target/site/jacoco/jacoco.xml
           ls -la target/site/jacoco/
 
@@ -89,6 +185,7 @@ jobs:
           '
 
       - name: Upload coverage report to Codecov
+        if: ${{ secrets.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -106,7 +203,7 @@ jobs:
   package-and-build:
     name: JAR Build & Docker Image Verification
     runs-on: ubuntu-22.04
-    needs: [unit-tests, code-coverage]
+    needs: [unit-tests, integration-tests, code-coverage]
     timeout-minutes: 20
 
     steps:
@@ -121,10 +218,14 @@ jobs:
           cache: maven
 
       - name: Package fat JAR with Maven Assembly plugin
-        run: mvn clean package -DskipTests
+        run: mvn -B --no-transfer-progress clean package -DskipTests
 
       - name: Verify target/devops.jar exists
         run: ls -lh target/devops.jar
 
       - name: Build application Docker image
         run: docker build -t "${{ env.APP_IMAGE_NAME }}" .
+
+      - name: Verify Docker image metadata and entrypoint
+        run: |
+          docker image inspect "${{ env.APP_IMAGE_NAME }}" --format='Id={{.Id}} Created={{.Created}} Cmd={{.Config.Cmd}} Entrypoint={{.Config.Entrypoint}}'
