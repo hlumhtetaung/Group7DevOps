@@ -183,6 +183,35 @@ public class MyTest {
     }
 
     @Test
+    public void testUS_E3_PreparedStatementQueryFailure() throws SQLException {
+        Connection con = mock(Connection.class);
+        Statement stmt = mock(Statement.class);
+        PreparedStatement pstmt = mock(PreparedStatement.class);
+        ResultSet regionRs = mock(ResultSet.class);
+
+        when(con.isClosed()).thenReturn(false);
+        when(con.createStatement()).thenReturn(stmt);
+        when(stmt.executeQuery(anyString())).thenReturn(regionRs);
+        when(regionRs.next()).thenReturn(false);
+
+        when(con.prepareStatement(anyString())).thenReturn(pstmt);
+        when(pstmt.executeQuery()).thenThrow(new SQLException("prepared query failed"));
+
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(con, "Caribbean"));
+    }
+
+    @Test
+    public void testUS_E3_DriverManagerRetryAndNullConnection() {
+        SQLException dbDown = new SQLException("db down");
+        try (MockedStatic<DriverManager> driverManager = mockStatic(DriverManager.class)) {
+            driverManager.when(() -> DriverManager.getConnection(anyString(), anyString(), anyString()))
+                    .thenThrow(dbDown);
+
+            assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(null, "Caribbean"));
+        }
+    }
+
+    @Test
     public void testReport8_PopulationOfNCountry() {
         assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(connection, "Japan"));
     }
