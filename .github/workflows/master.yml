@@ -1,5 +1,5 @@
-# CI pipeline for Group 7: unit tests, integration tests + Codecov,
-# JAR packaging, and Docker Compose check.
+# CI pipeline for Group 7: unit testing, integration testing,
+# merged JaCoCo code coverage + Codecov, JAR packaging, and Docker Compose check.
 
 name: Group 7 Java CI & Database Container Verification
 
@@ -10,9 +10,8 @@ on:
     branches: [ "**" ]
 
 jobs:
-  # Run non-DB unit tests first so fast failures don't waste time spinning up MySQL
-  UnitTests:
-    name: Unit Tests
+  unit-testing:
+    name: Unit Testing
     runs-on: ubuntu-22.04
 
     steps:
@@ -26,25 +25,23 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Run Unit Tests
+      - name: Run Unit Testing
         run: mvn "-Dtest=!com.napier.group7.AppIntegrationTest" test
 
-      - name: Print Surefire Unit Test Reports on Failure
+      - name: Print Surefire Unit Testing Reports on Failure
         if: failure()
         run: cat target/surefire-reports/*.txt
 
-      - name: Upload Unit Test JaCoCo Execution Data
+      - name: Upload Unit Testing JaCoCo Execution Data
         uses: actions/upload-artifact@v4
         with:
           name: jacoco-unit-exec
           path: target/jacoco.exec
 
-  # Spin up MySQL on 3307 (matches AppIntegrationTest), run DB tests,
-  # merge JaCoCo data, generate XML, and send it over to Codecov
-  IntegrationTests:
-    name: Integration Tests & Codecov
+  integration-testing:
+    name: Integration Testing
     runs-on: ubuntu-22.04
-    needs: UnitTests
+    needs: unit-testing
 
     steps:
       - name: Fetch source files from repository
@@ -76,48 +73,89 @@ jobs:
             sleep 2
           done
 
-      - name: Run Integration Tests
+      - name: Run Integration Testing
         run: mvn -Dtest="com.napier.group7.AppIntegrationTest" test
 
-      - name: Print Surefire Integration Test Reports on Failure
+      - name: Print Surefire Integration Testing Reports on Failure
         if: failure()
         run: cat target/surefire-reports/*.txt
 
-      - name: Download Unit Test JaCoCo Execution Data
+      - name: Upload Integration Testing JaCoCo Execution Data
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-integration-exec
+          path: target/jacoco.exec
+
+      - name: Clean Up Standalone DB Container
+        if: always()
+        run: docker rm -f group7-db || true
+
+  code-coverage:
+    name: Code coverage
+    runs-on: ubuntu-22.04
+    needs: [unit-testing, integration-testing]
+
+    steps:
+      - name: Fetch source files from repository
+        uses: actions/checkout@v4
+
+      - name: Initialize OpenJDK environment
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Download Unit Testing JaCoCo Execution Data
         uses: actions/download-artifact@v4
         with:
           name: jacoco-unit-exec
           path: target/jacoco-unit
 
-      - name: Merge Unit & Integration JaCoCo Data and Generate Report
+      - name: Download Integration Testing JaCoCo Execution Data
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-integration-exec
+          path: target/jacoco-integration
+
+      - name: Merge Unit & Integration Coverage Data and Generate Report
         run: |
           cp target/jacoco-unit/jacoco.exec target/jacoco-unit.exec
+          cp target/jacoco-integration/jacoco.exec target/jacoco.exec
           mvn jacoco:merge@merge jacoco:report@report
 
-      - name: Upload coverage to Codecov
+      - name: Print Code Coverage Summary
+        run: |
+          python3 -c '
+          import xml.etree.ElementTree as ET
+          root = ET.parse("target/site/jacoco/jacoco.xml").getroot()
+          for c in root.findall("counter"):
+              covered = int(c.attrib["covered"])
+              missed = int(c.attrib["missed"])
+              total = covered + missed
+              pct = (covered / total * 100) if total else 0
+              print(f"{c.attrib[\"type\"]}: {pct:.2f}% ({covered}/{total})")
+          '
+
+      - name: Upload Code Coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: target/site/jacoco/jacoco.xml
           fail_ci_if_error: true
 
-      - name: Upload coverage report
+      - name: Upload Code Coverage Report Artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jacoco-report
+          name: code-coverage-report
           path: target/site/jacoco
           if-no-files-found: ignore
 
-      - name: Clean Up Standalone DB Container
-        if: always()
-        run: docker rm -f group7-db || true
-
-  # Package the JAR, build devopsimage, and sanity-check the Docker Compose setup
   build:
     name: Group 7 Assessment Pipeline Execution
     runs-on: ubuntu-22.04
-    needs: [UnitTests, IntegrationTests]
+    needs: [unit-testing, integration-testing, code-coverage]
 
     steps:
       - name: Fetch source files from repository
