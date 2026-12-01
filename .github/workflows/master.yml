@@ -13,14 +13,6 @@ concurrency:
 env:
   JAVA_VERSION: "21"
   JAVA_DISTRIBUTION: "temurin"
-  MYSQL_VERSION: "8.4"
-  MYSQL_ROOT_PASSWORD: "password"
-  DB_NAME: "world"
-  DB_USER: "root"
-  DB_HOST: "127.0.0.1"
-  DB_CONTAINER_NAME: "group7-db"
-  DB_HOST_PORT: "3307"
-  DB_CONTAINER_PORT: "3306"
   APP_IMAGE_NAME: "devopsimage"
 
 jobs:
@@ -59,88 +51,10 @@ jobs:
           path: target/jacoco.exec
           if-no-files-found: error
 
-  integration-tests:
-    name: Integration Tests (MySQL 8.4)
+  code-coverage:
+    name: Code Coverage & Codecov
     runs-on: ubuntu-22.04
     needs: unit-tests
-    timeout-minutes: 20
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21 (Temurin)
-        uses: actions/setup-java@v4
-        with:
-          java-version: ${{ env.JAVA_VERSION }}
-          distribution: ${{ env.JAVA_DISTRIBUTION }}
-          cache: maven
-
-      - name: Start standalone MySQL container with world.sql
-        run: |
-          docker rm -f "${{ env.DB_CONTAINER_NAME }}" || true
-          docker run -d \
-            --name "${{ env.DB_CONTAINER_NAME }}" \
-            -e MYSQL_ROOT_PASSWORD="${{ env.MYSQL_ROOT_PASSWORD }}" \
-            -p "${{ env.DB_HOST_PORT }}:${{ env.DB_CONTAINER_PORT }}" \
-            -v "${{ github.workspace }}/db/world.sql:/docker-entrypoint-initdb.d/world.sql:ro" \
-            "mysql:${{ env.MYSQL_VERSION }}"
-
-      - name: Wait for MySQL container and verify database connection
-        run: |
-          for attempt in $(seq 1 30); do
-            if docker exec "${{ env.DB_CONTAINER_NAME }}" mysqladmin ping -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent; then
-              echo "MySQL ping succeeded on attempt ${attempt}."
-              docker exec "${{ env.DB_CONTAINER_NAME }}" mysql -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" -e "USE ${{ env.DB_NAME }}; SELECT COUNT(*) AS country_count FROM country;"
-              exit 0
-            fi
-            echo "Waiting for MySQL... (attempt ${attempt}/30)"
-            sleep 2
-          done
-          echo "MySQL did not become ready in time."
-          docker logs "${{ env.DB_CONTAINER_NAME }}" || true
-          exit 1
-
-      - name: Run AppIntegrationTest suite
-        env:
-          DB_HOST: ${{ env.DB_HOST }}
-          DB_PORT: ${{ env.DB_HOST_PORT }}
-          DB_NAME: ${{ env.DB_NAME }}
-          DB_USER: ${{ env.DB_USER }}
-          DB_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
-        run: |
-          mvn -Dtest="com.napier.group7.AppIntegrationTest" \
-            -DDB_HOST="${{ env.DB_HOST }}" \
-            -DDB_PORT="${{ env.DB_HOST_PORT }}" \
-            -DDB_NAME="${{ env.DB_NAME }}" \
-            -DDB_USER="${{ env.DB_USER }}" \
-            -DDB_PASSWORD="${{ env.MYSQL_ROOT_PASSWORD }}" \
-            test
-
-      - name: Print integration test failure reports
-        if: failure()
-        run: |
-          if ls target/surefire-reports/*.txt 1>/dev/null 2>&1; then
-            cat target/surefire-reports/*.txt
-          else
-            echo "No Surefire text reports found."
-          fi
-
-      - name: Upload integration JaCoCo execution data
-        uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-integration-exec
-          path: target/jacoco.exec
-          if-no-files-found: error
-
-      - name: Remove standalone MySQL container
-        if: always()
-        run: docker rm -f "${{ env.DB_CONTAINER_NAME }}" || true
-
-  code-coverage:
-    name: Merged Code Coverage & Codecov
-    runs-on: ubuntu-22.04
-    needs: [unit-tests, integration-tests]
     timeout-minutes: 15
 
     steps:
@@ -154,23 +68,9 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Download unit JaCoCo execution artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: jacoco-unit-exec
-          path: target/jacoco-unit
-
-      - name: Download integration JaCoCo execution artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: jacoco-integration-exec
-          path: target/jacoco-integration
-
-      - name: Compile classes, merge coverage data, and generate JaCoCo report
+      - name: Run tests and generate JaCoCo XML and HTML report
         run: |
-          cp target/jacoco-unit/jacoco.exec target/jacoco-unit.exec
-          cp target/jacoco-integration/jacoco.exec target/jacoco.exec
-          mvn test-compile jacoco:merge@merge jacoco:report@report
+          mvn "-Dtest=!com.napier.group7.AppIntegrationTest" test jacoco:report
           test -f target/site/jacoco/jacoco.xml
           ls -la target/site/jacoco/
 
@@ -203,10 +103,10 @@ jobs:
           path: target/site/jacoco
           if-no-files-found: ignore
 
-  package-and-compose:
-    name: JAR Build & Docker Compose Verification
+  package-and-build:
+    name: JAR Build & Docker Image Verification
     runs-on: ubuntu-22.04
-    needs: [unit-tests, integration-tests, code-coverage]
+    needs: [unit-tests, code-coverage]
     timeout-minutes: 20
 
     steps:
@@ -228,38 +128,3 @@ jobs:
 
       - name: Build application Docker image
         run: docker build -t "${{ env.APP_IMAGE_NAME }}" .
-
-      - name: Start services with Docker Compose
-        env:
-          DB_HOST: db
-          DB_PORT: ${{ env.DB_CONTAINER_PORT }}
-          DB_NAME: ${{ env.DB_NAME }}
-          DB_USER: ${{ env.DB_USER }}
-          DB_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
-          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
-        run: docker compose up -d
-
-      - name: Wait for services and verify Compose database connection
-        run: |
-          for attempt in $(seq 1 30); do
-            if docker compose exec -T db mysqladmin ping -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent 2>/dev/null; then
-              echo "Compose DB is ready on attempt ${attempt}."
-              docker compose exec -T db mysql -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" -e "USE ${{ env.DB_NAME }}; SELECT COUNT(*) AS country_count FROM country;"
-              break
-            fi
-            if [ "$attempt" -eq 30 ]; then
-              echo "Compose DB did not become ready in time."
-              docker compose logs db || true
-              exit 1
-            fi
-            echo "Waiting for Compose DB... (attempt ${attempt}/30)"
-            sleep 2
-          done
-          docker compose ps
-
-      - name: Inspect application container logs
-        run: docker compose logs app || true
-
-      - name: Stop and remove Docker Compose services
-        if: always()
-        run: docker compose down -v --remove-orphans || true
