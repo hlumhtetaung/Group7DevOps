@@ -16,6 +16,7 @@ import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -55,44 +56,68 @@ public class MyTest {
         when(mockResultSet.next()).thenAnswer(inv -> rowCounter.getAndIncrement() < rowCount);
 
         when(mockResultSet.getMetaData()).thenReturn(mockMetaData);
-        when(mockMetaData.getColumnCount()).thenReturn(5);
+        when(mockMetaData.getColumnCount()).thenReturn(6);
         when(mockMetaData.getColumnName(anyInt())).thenReturn("Name");
-        when(mockMetaData.getColumnName(1)).thenReturn("Name");
-        when(mockMetaData.getColumnName(2)).thenReturn("Population");
+        when(mockMetaData.getColumnName(1)).thenReturn("Code");
+        when(mockMetaData.getColumnName(2)).thenReturn("Name");
+        when(mockMetaData.getColumnName(3)).thenReturn("Population");
         when(mockMetaData.getColumnLabel(anyInt())).thenReturn("Name");
-        when(mockMetaData.getColumnLabel(1)).thenReturn("Name");
-        when(mockMetaData.getColumnLabel(2)).thenReturn("Population");
+        when(mockMetaData.getColumnLabel(1)).thenReturn("Code");
+        when(mockMetaData.getColumnLabel(2)).thenReturn("Name");
+        when(mockMetaData.getColumnLabel(3)).thenReturn("Population");
 
-        when(mockResultSet.getInt(1)).thenReturn(239);
-        when(mockResultSet.getString("Code")).thenReturn("JPN", "FRA", "CUB");
-        when(mockResultSet.getString("CountryCode")).thenReturn("JPN", "FRA", "CUB");
-        when(mockResultSet.getString("Name")).thenReturn("Japan", "France", "Cuba");
-        when(mockResultSet.getString("CityName")).thenReturn("Tokyo", "Paris", "Havana");
-        when(mockResultSet.getString("CountryName")).thenReturn("Japan", "France", "Cuba");
-        when(mockResultSet.getString("Continent")).thenReturn("Asia", "Europe", "North America");
-        when(mockResultSet.getString("Region")).thenReturn("Eastern Asia", "Western Europe", "Caribbean");
+        when(mockResultSet.getInt(anyInt())).thenReturn(239);
+        when(mockResultSet.getLong(anyInt())).thenReturn(125960000L);
+        when(mockResultSet.getDouble(anyInt())).thenReturn(60.0);
 
-        when(mockResultSet.getInt("Population")).thenReturn(125960000, 67390000, 11326616);
-        when(mockResultSet.getLong("Population")).thenReturn(125960000L, 67390000L, 11326616L);
-        when(mockResultSet.getLong("TotalPopulation")).thenReturn(1500000000L, 750000000L, 40000000L);
-        when(mockResultSet.getLong("Total_Population")).thenReturn(125960000L, 67390000L, 11326616L);
-        when(mockResultSet.getLong("UrbanPopulation")).thenReturn(900000000L, 500000000L, 25000000L);
-        when(mockResultSet.getLong("RuralPopulation")).thenReturn(600000000L, 250000000L, 15000000L);
-        when(mockResultSet.getLong("TotalSpeakers")).thenReturn(1300000000L, 400000000L, 350000000L);
-        when(mockResultSet.getLong("WorldPopulation")).thenReturn(6000000000L);
+        String[] codes = {"JPN", "FRA", "CUB"};
+        String[] names = {"Japan", "France", "Cuba"};
+        String[] cities = {"Tokyo", "Paris", "Havana"};
+        String[] continents = {"Asia", "Europe", "North America"};
+        String[] regions = {"Eastern Asia", "Western Europe", "Caribbean"};
+        String[] districts = {"Tokyo", "Île-de-France", "La Habana"};
+        String[] languages = {"Japanese", "French", "Spanish"};
+        int[] intPops = {125960000, 67390000, 11326616};
+        long[] longPops = {125960000L, 67390000L, 11326616L};
+        long[] totalPops = {1500000000L, 750000000L, 40000000L};
+        long[] urbanPops = {900000000L, 500000000L, 25000000L};
+        long[] ruralPops = {600000000L, 250000000L, 15000000L};
+        long[] speakers = {1300000000L, 400000000L, 350000000L};
+        double[] percentages = {99.0, 92.0, 100.0};
+        double[] urbanPct = {60.0, 66.67, 62.5};
+        double[] ruralPct = {40.0, 33.33, 37.5};
+        double[] worldPct = {21.67, 6.67, 5.83};
+
+        when(mockResultSet.getString("Code")).thenAnswer(inv -> codes[Math.max(0, rowCounter.get() - 1) % codes.length]);
+        when(mockResultSet.getString("CountryCode")).thenAnswer(inv -> codes[Math.max(0, rowCounter.get() - 1) % codes.length]);
+        when(mockResultSet.getString("Name")).thenAnswer(inv -> names[Math.max(0, rowCounter.get() - 1) % names.length]);
+        when(mockResultSet.getString("CityName")).thenAnswer(inv -> cities[Math.max(0, rowCounter.get() - 1) % cities.length]);
+        when(mockResultSet.getString("CountryName")).thenAnswer(inv -> names[Math.max(0, rowCounter.get() - 1) % names.length]);
+        when(mockResultSet.getString("Country")).thenAnswer(inv -> names[Math.max(0, rowCounter.get() - 1) % names.length]);
+        when(mockResultSet.getString("Continent")).thenAnswer(inv -> continents[Math.max(0, rowCounter.get() - 1) % continents.length]);
+        when(mockResultSet.getString("Region")).thenAnswer(inv -> regions[Math.max(0, rowCounter.get() - 1) % regions.length]);
+        when(mockResultSet.getString("District")).thenAnswer(inv -> districts[Math.max(0, rowCounter.get() - 1) % districts.length]);
+        when(mockResultSet.getString("Language")).thenAnswer(inv -> languages[Math.max(0, rowCounter.get() - 1) % languages.length]);
 
         if (nullCapital) {
             when(mockResultSet.getString("Capital")).thenReturn(null);
         } else {
-            when(mockResultSet.getString("Capital")).thenReturn("Tokyo", "Paris", "Havana");
+            when(mockResultSet.getString("Capital")).thenAnswer(inv -> cities[Math.max(0, rowCounter.get() - 1) % cities.length]);
         }
-        when(mockResultSet.getString("Country")).thenReturn("Japan", "France", "Cuba");
-        when(mockResultSet.getString("District")).thenReturn("Tokyo", "Île-de-France", "La Habana");
-        when(mockResultSet.getString("Language")).thenReturn("Japanese", "French", "Spanish");
-        when(mockResultSet.getDouble("Percentage")).thenReturn(99.0, 92.0, 100.0);
-        when(mockResultSet.getDouble("UrbanPercentage")).thenReturn(60.0, 66.67, 62.5);
-        when(mockResultSet.getDouble("RuralPercentage")).thenReturn(40.0, 33.33, 37.5);
-        when(mockResultSet.getDouble("WorldPercentage")).thenReturn(21.67, 6.67, 5.83);
+
+        when(mockResultSet.getInt("Population")).thenAnswer(inv -> intPops[Math.max(0, rowCounter.get() - 1) % intPops.length]);
+        when(mockResultSet.getLong("Population")).thenAnswer(inv -> longPops[Math.max(0, rowCounter.get() - 1) % longPops.length]);
+        when(mockResultSet.getLong("TotalPopulation")).thenAnswer(inv -> totalPops[Math.max(0, rowCounter.get() - 1) % totalPops.length]);
+        when(mockResultSet.getLong("Total_Population")).thenAnswer(inv -> longPops[Math.max(0, rowCounter.get() - 1) % longPops.length]);
+        when(mockResultSet.getLong("UrbanPopulation")).thenAnswer(inv -> urbanPops[Math.max(0, rowCounter.get() - 1) % urbanPops.length]);
+        when(mockResultSet.getLong("RuralPopulation")).thenAnswer(inv -> ruralPops[Math.max(0, rowCounter.get() - 1) % ruralPops.length]);
+        when(mockResultSet.getLong("TotalSpeakers")).thenAnswer(inv -> speakers[Math.max(0, rowCounter.get() - 1) % speakers.length]);
+        when(mockResultSet.getLong("WorldPopulation")).thenReturn(6000000000L);
+
+        when(mockResultSet.getDouble("Percentage")).thenAnswer(inv -> percentages[Math.max(0, rowCounter.get() - 1) % percentages.length]);
+        when(mockResultSet.getDouble("UrbanPercentage")).thenAnswer(inv -> urbanPct[Math.max(0, rowCounter.get() - 1) % urbanPct.length]);
+        when(mockResultSet.getDouble("RuralPercentage")).thenAnswer(inv -> ruralPct[Math.max(0, rowCounter.get() - 1) % ruralPct.length]);
+        when(mockResultSet.getDouble("WorldPercentage")).thenAnswer(inv -> worldPct[Math.max(0, rowCounter.get() - 1) % worldPct.length]);
 
         return con;
     }
@@ -147,8 +172,14 @@ public class MyTest {
     }
 
     @Test
-    public void testReport7_TotalPopNregion() {
+    public void testReport7_TotalPopNregion() throws SQLException {
         assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(connection, "Caribbean"));
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(createPopulatedConnection(1, false), null));
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(createPopulatedConnection(1, false), "   "));
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(createPopulatedConnection(1, false), "  Caribbean  "));
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(createPopulatedConnection(0, false), "UnknownRegion"));
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(createFailingQueryConnection(), "Caribbean"));
+        assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(createCloseFailingConnection(), "Caribbean"));
     }
 
     @Test
@@ -399,13 +430,24 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldPopulationReport.generateReport(createFailingQueryConnection()));
 
         assertDoesNotThrow(() -> City_Query.generateReport(createCloseFailingConnection(), "Tokyo"));
+        assertDoesNotThrow(() -> ContinentCitiesQuery.generateReport(createCloseFailingConnection(), "Asia"));
         assertDoesNotThrow(() -> ContinentDistributionReport.generateReport(createCloseFailingConnection()));
         assertDoesNotThrow(() -> ContinentPopulationReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> CountryCityQuery.generateReport(createCloseFailingConnection(), "Japan"));
         assertDoesNotThrow(() -> CountryDistributionReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> RegionCitiesQuery.generateReport(createCloseFailingConnection(), "Caribbean"));
         assertDoesNotThrow(() -> RegionDistributionReport.generateReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> TopPopulatedCities.generateReport(createCloseFailingConnection(), 5));
+        assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(createCloseFailingConnection(), "Asia", 5));
         assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(createCloseFailingConnection(), "Japan", 5));
         assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(createCloseFailingConnection(), "Tokyo", 5));
         assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(createCloseFailingConnection(), "Caribbean", 5));
+        assertDoesNotThrow(() -> US_A1_AllCountries.generateAllCountriesReport(createCloseFailingConnection()));
+        assertDoesNotThrow(() -> US_A2_CountriesByContinent.generateCountriesByContinentReport(createCloseFailingConnection(), "Asia"));
+        assertDoesNotThrow(() -> US_A3_CountriesByRegion.generateCountriesByRegionReport(createCloseFailingConnection(), "Caribbean"));
+        assertDoesNotThrow(() -> US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(createCloseFailingConnection(), 5));
+        assertDoesNotThrow(() -> US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(createCloseFailingConnection(), "Europe", 5));
+        assertDoesNotThrow(() -> US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(createCloseFailingConnection(), "Caribbean", 5));
         assertThrows(SQLException.class, () -> US_E4_PopulationOfNCountry.generateReport(createCloseFailingConnection(), "Japan"));
         assertDoesNotThrow(() -> US_E5_District_Population.generateReport(createCloseFailingConnection(), "Tokyo"));
         assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(createCloseFailingConnection(), "Tokyo"));
@@ -419,6 +461,10 @@ public class MyTest {
         Connection fallbackCon = createPopulatedConnection(1, false);
         try (MockedStatic<DriverManager> driverManager = mockStatic(DriverManager.class)) {
             driverManager.when(() -> DriverManager.getConnection(anyString(), anyString(), anyString()))
+                    .thenReturn(fallbackCon);
+            driverManager.when(() -> DriverManager.getConnection(anyString()))
+                    .thenReturn(fallbackCon);
+            driverManager.when(() -> DriverManager.getConnection(anyString(), any()))
                     .thenReturn(fallbackCon);
 
             assertDoesNotThrow(() -> City_Query.generateReport(null, "Tokyo"));
@@ -434,6 +480,7 @@ public class MyTest {
             assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(null, "Japan", 5));
             assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(null, "Tokyo", 5));
             assertDoesNotThrow(() -> TopPopulatedCitiesInRegion.generateReport(null, "Caribbean", 5));
+            assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(null, "Caribbean"));
             assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(null, "Japan"));
             assertDoesNotThrow(() -> US_E5_District_Population.generateReport(null, "Tokyo"));
             assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(null, "Tokyo"));
@@ -457,9 +504,10 @@ public class MyTest {
         assertDoesNotThrow(app::disconnect);
         assertNull(app.getConnection());
 
-        doThrow(new SQLException("close error")).when(connection).close();
-        app.generateReport(connection, "localhost:3306", 0, 1);
-        assertSame(connection, app.getConnection());
+        Connection closeErrorCon = createPopulatedConnection(1, false);
+        doThrow(new SQLException("close error")).when(closeErrorCon).close();
+        app.generateReport(closeErrorCon, "localhost:3306", 0, 1);
+        assertSame(closeErrorCon, app.getConnection());
 
         Connection closedConnection = mock(Connection.class);
         when(closedConnection.isClosed()).thenThrow(new SQLException("check failed"));
@@ -486,5 +534,4 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "-5"}));
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "0"}));
     }
-    // some dummy comment
 }
