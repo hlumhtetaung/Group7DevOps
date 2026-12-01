@@ -15,6 +15,9 @@ env:
   JAVA_DISTRIBUTION: "temurin"
   MYSQL_VERSION: "8.4"
   MYSQL_ROOT_PASSWORD: "password"
+  DB_NAME: "world"
+  DB_USER: "root"
+  DB_HOST: "127.0.0.1"
   DB_CONTAINER_NAME: "group7-db"
   DB_HOST_PORT: "3307"
   DB_CONTAINER_PORT: "3306"
@@ -75,6 +78,7 @@ jobs:
 
       - name: Start standalone MySQL container with world.sql
         run: |
+          docker rm -f "${{ env.DB_CONTAINER_NAME }}" || true
           docker run -d \
             --name "${{ env.DB_CONTAINER_NAME }}" \
             -e MYSQL_ROOT_PASSWORD="${{ env.MYSQL_ROOT_PASSWORD }}" \
@@ -82,11 +86,12 @@ jobs:
             -v "${{ github.workspace }}/db/world.sql:/docker-entrypoint-initdb.d/world.sql:ro" \
             "mysql:${{ env.MYSQL_VERSION }}"
 
-      - name: Wait for MySQL container to accept connections
+      - name: Wait for MySQL container and verify database connection
         run: |
           for attempt in $(seq 1 30); do
-            if docker exec "${{ env.DB_CONTAINER_NAME }}" mysqladmin ping -h 127.0.0.1 -uroot -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent; then
-              echo "MySQL is ready on attempt ${attempt}."
+            if docker exec "${{ env.DB_CONTAINER_NAME }}" mysqladmin ping -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent; then
+              echo "MySQL ping succeeded on attempt ${attempt}."
+              docker exec "${{ env.DB_CONTAINER_NAME }}" mysql -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" -e "USE ${{ env.DB_NAME }}; SELECT COUNT(*) AS country_count FROM country;"
               exit 0
             fi
             echo "Waiting for MySQL... (attempt ${attempt}/30)"
@@ -97,7 +102,20 @@ jobs:
           exit 1
 
       - name: Run AppIntegrationTest suite
-        run: mvn -Dtest="com.napier.group7.AppIntegrationTest" test
+        env:
+          DB_HOST: ${{ env.DB_HOST }}
+          DB_PORT: ${{ env.DB_HOST_PORT }}
+          DB_NAME: ${{ env.DB_NAME }}
+          DB_USER: ${{ env.DB_USER }}
+          DB_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
+        run: |
+          mvn -Dtest="com.napier.group7.AppIntegrationTest" \
+            -DDB_HOST="${{ env.DB_HOST }}" \
+            -DDB_PORT="${{ env.DB_HOST_PORT }}" \
+            -DDB_NAME="${{ env.DB_NAME }}" \
+            -DDB_USER="${{ env.DB_USER }}" \
+            -DDB_PASSWORD="${{ env.MYSQL_ROOT_PASSWORD }}" \
+            test
 
       - name: Print integration test failure reports
         if: failure()
@@ -212,16 +230,35 @@ jobs:
         run: docker build -t "${{ env.APP_IMAGE_NAME }}" .
 
       - name: Start services with Docker Compose
+        env:
+          DB_HOST: db
+          DB_PORT: ${{ env.DB_CONTAINER_PORT }}
+          DB_NAME: ${{ env.DB_NAME }}
+          DB_USER: ${{ env.DB_USER }}
+          DB_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PASSWORD }}
         run: docker compose up -d
 
-      - name: Wait for services and check database readiness
+      - name: Wait for services and verify Compose database connection
         run: |
-          sleep 10
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T db mysqladmin ping -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" --silent 2>/dev/null; then
+              echo "Compose DB is ready on attempt ${attempt}."
+              docker compose exec -T db mysql -h 127.0.0.1 -u"${{ env.DB_USER }}" -p"${{ env.MYSQL_ROOT_PASSWORD }}" -e "USE ${{ env.DB_NAME }}; SELECT COUNT(*) AS country_count FROM country;"
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Compose DB did not become ready in time."
+              docker compose logs db || true
+              exit 1
+            fi
+            echo "Waiting for Compose DB... (attempt ${attempt}/30)"
+            sleep 2
+          done
           docker compose ps
-          docker compose logs db | grep -i "ready for connections" || true
 
       - name: Inspect application container logs
-        run: docker compose logs app
+        run: docker compose logs app || true
 
       - name: Stop and remove Docker Compose services
         if: always()

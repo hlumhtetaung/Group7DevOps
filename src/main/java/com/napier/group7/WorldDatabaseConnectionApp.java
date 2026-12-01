@@ -1,5 +1,6 @@
 package com.napier.group7;
 
+import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -9,7 +10,7 @@ import java.util.Scanner;
 
 public class WorldDatabaseConnectionApp {
 
-    private static final String DEFAULT_HOST = getEnv("DB_HOST", "localhost");
+    private static final String DEFAULT_HOST = getEnv("DB_HOST", "127.0.0.1");
     private static final String DEFAULT_PORT = getEnv("DB_PORT", "3307");
     private static final String USER = getEnv("DB_USER", "root");
     private static final String PASSWORD = getEnv("DB_PASSWORD", "password");
@@ -19,6 +20,22 @@ public class WorldDatabaseConnectionApp {
     private static String getEnv(String name, String fallback) {
         String value = System.getenv(name);
         return (value == null || value.isEmpty()) ? fallback : value;
+    }
+
+    public static void main(String[] args) {
+        WorldDatabaseConnectionApp app = new WorldDatabaseConnectionApp();
+        String location = args != null && args.length > 0 && !args[0].isBlank()
+                ? args[0].trim()
+                : DEFAULT_HOST + ":" + DEFAULT_PORT;
+        int delayMillis = 1000;
+        if (args != null && args.length > 1) {
+            try {
+                delayMillis = Math.max(0, Integer.parseInt(args[1]));
+            } catch (NumberFormatException ignored) {
+                delayMillis = 1000;
+            }
+        }
+        app.generateReport(null, location, delayMillis);
     }
 
     public Connection getConnection() {
@@ -34,7 +51,7 @@ public class WorldDatabaseConnectionApp {
         }
 
         String url = "jdbc:mysql://" + location
-                + "/world?useSSL=false&allowPublicKeyRetrieval=true";
+                + "/world?useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=5000&socketTimeout=5000";
 
         int retries = 10;
         for (int i = 0; i < retries; i++) {
@@ -68,6 +85,10 @@ public class WorldDatabaseConnectionApp {
     }
 
     public void generateReport(Connection connection, String location, int delayMillis) {
+        generateReport(connection, location, delayMillis, System.in);
+    }
+
+    void generateReport(Connection connection, String location, int delayMillis, InputStream inputStream) {
         try {
             if (connection == null || connection.isClosed()) {
                 String targetLocation = (location == null || location.trim().isEmpty())
@@ -89,21 +110,15 @@ public class WorldDatabaseConnectionApp {
             return;
         }
 
-        try (Scanner scanner = new Scanner(System.in)) {
-
+        try (Scanner scanner = new Scanner(inputStream)) {
             try (Statement stmt = connection.createStatement();
                  ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM country")) {
-
                 if (rs.next()) {
                     System.out.println("Countries in database: " + rs.getInt(1));
                 }
             }
 
-            int choice;
-            if (scanner.hasNextLine()) {
-                scanner.nextLine(); // Eliminate leftover newline
-            }
-
+            int choice = 0;
             do {
                 System.out.println("\nWORLD DATABASE REPORTING SYSTEM");
                 System.out.println("1. All Countries");
@@ -133,20 +148,26 @@ public class WorldDatabaseConnectionApp {
 
                 System.out.print("\nEnter your choice: ");
 
-                while (!scanner.hasNextInt()) {
-                    if (!scanner.hasNext()) {
-                        choice = 0;
+                boolean hasValidChoice = false;
+                while (scanner.hasNext()) {
+                    if (scanner.hasNextInt()) {
+                        choice = scanner.nextInt();
+                        if (scanner.hasNextLine()) {
+                            scanner.nextLine();
+                        }
+                        hasValidChoice = true;
                         break;
+                    } else {
+                        System.out.println("Please enter a valid number.");
+                        scanner.next();
+                        System.out.print("Enter your choice: ");
                     }
-                    System.out.println("Please enter a valid number.");
-                    scanner.next();
-                    System.out.print("Enter your choice: ");
                 }
 
-                if (!scanner.hasNextInt()) {
+                if (!hasValidChoice) {
+                    System.out.println("\nNo input available; exiting.");
                     choice = 0;
-                } else {
-                    choice = scanner.nextInt();
+                    break;
                 }
 
                 switch (choice) {
@@ -154,7 +175,6 @@ public class WorldDatabaseConnectionApp {
                         US_A1_AllCountries.generateAllCountriesReport(connection);
                         break;
                     case 2: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter continent: ");
                         String continent = scanner.hasNextLine() ? scanner.nextLine() : "";
                         US_A2_CountriesByContinent
@@ -162,7 +182,6 @@ public class WorldDatabaseConnectionApp {
                         break;
                     }
                     case 3: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter region: ");
                         String region = scanner.hasNextLine() ? scanner.nextLine() : "";
                         US_A3_CountriesByRegion
@@ -171,40 +190,36 @@ public class WorldDatabaseConnectionApp {
                     }
                     case 4: {
                         System.out.print("Enter the number of countries: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         US_A4_TopNCountriesWorldwide
                                 .generateTopNCountriesWorldwide(connection, n);
                         break;
                     }
                     case 5: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter continent: ");
                         String continent = scanner.hasNextLine() ? scanner.nextLine() : "";
                         System.out.print("Enter the number of countries: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         US_A5_TopNCountriesByContinent
                                 .generateTopNCountriesByContinentReport(connection, continent, n);
                         break;
                     }
                     case 6: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter region: ");
                         String region = scanner.hasNextLine() ? scanner.nextLine() : "";
                         System.out.print("Enter the number of countries: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         US_A6_TopNCountriesByRegion
                                 .generateTopNCountriesByRegionReport(connection, region, n);
                         break;
                     }
                     case 7: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter region: ");
                         String region = scanner.hasNextLine() ? scanner.nextLine() : "";
                         US_E3_TotalPopNregion.generateReport(connection, region);
                         break;
                     }
                     case 8: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter country: ");
                         String country = scanner.hasNextLine() ? scanner.nextLine() : "";
                         try {
@@ -215,7 +230,6 @@ public class WorldDatabaseConnectionApp {
                         break;
                     }
                     case 9: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter district: ");
                         String district = scanner.hasNextLine() ? scanner.nextLine() : "";
                         try {
@@ -226,7 +240,6 @@ public class WorldDatabaseConnectionApp {
                         break;
                     }
                     case 10: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter city: ");
                         String city = scanner.hasNextLine() ? scanner.nextLine() : "";
                         try {
@@ -246,21 +259,18 @@ public class WorldDatabaseConnectionApp {
                         RegionDistributionReport.generateReport(connection);
                         break;
                     case 14: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter country: ");
                         String country = scanner.hasNextLine() ? scanner.nextLine() : "";
                         CountryCityQuery.generateReport(connection, country);
                         break;
                     }
                     case 15: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter region: ");
                         String region = scanner.hasNextLine() ? scanner.nextLine() : "";
                         RegionCitiesQuery.generateReport(connection, region);
                         break;
                     }
                     case 16: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter city: ");
                         String city = scanner.hasNextLine() ? scanner.nextLine() : "";
                         City_Query.generateReport(connection, city);
@@ -268,16 +278,15 @@ public class WorldDatabaseConnectionApp {
                     }
                     case 17: {
                         System.out.print("Enter N: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         TopPopulatedCities.generateReport(connection, n);
                         break;
                     }
                     case 18: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter continent: ");
                         String continent = scanner.hasNextLine() ? scanner.nextLine() : "";
                         System.out.print("Enter N: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         TopPopulatedCitiesInContinent.generateReport(connection, continent, n);
                         break;
                     }
@@ -288,20 +297,18 @@ public class WorldDatabaseConnectionApp {
                         CountryDistributionReport.generateReport(connection);
                         break;
                     case 21: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter country: ");
                         String country = scanner.hasNextLine() ? scanner.nextLine() : "";
                         System.out.print("Enter N: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         TopPopulatedCitiesInCountry.generateReport(connection, country, n);
                         break;
                     }
                     case 22: {
-                        if (scanner.hasNextLine()) scanner.nextLine();
                         System.out.print("Enter district: ");
                         String district = scanner.hasNextLine() ? scanner.nextLine() : "";
                         System.out.print("Enter N: ");
-                        int n = scanner.hasNextInt() ? scanner.nextInt() : 10;
+                        int n = readIntOrDefault(scanner, 10);
                         TopPopulatedCitiesInDistrict.generateReport(connection, district, n);
                         break;
                     }
@@ -323,5 +330,23 @@ public class WorldDatabaseConnectionApp {
         } finally {
             disconnect();
         }
+    }
+
+    private int readIntOrDefault(Scanner scanner, int defaultValue) {
+        if (!scanner.hasNext()) {
+            return defaultValue;
+        }
+        if (scanner.hasNextInt()) {
+            int value = scanner.nextInt();
+            if (scanner.hasNextLine()) {
+                scanner.nextLine();
+            }
+            return value;
+        }
+        scanner.next();
+        if (scanner.hasNextLine()) {
+            scanner.nextLine();
+        }
+        return defaultValue;
     }
 }
