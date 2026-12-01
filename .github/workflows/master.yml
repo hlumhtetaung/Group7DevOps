@@ -122,7 +122,8 @@ jobs:
         run: |
           cp target/jacoco-unit/jacoco.exec target/jacoco-unit.exec
           cp target/jacoco-integration/jacoco.exec target/jacoco.exec
-          mvn jacoco:merge@merge jacoco:report@report
+          mvn test-compile jacoco:merge@merge jacoco:report@report
+          ls -la target/site/jacoco/
 
       - name: Print Code Coverage Summary
         run: |
@@ -192,7 +193,7 @@ jobs:
         run: |
           echo "Checking database container health status..."
           docker inspect --format='{{json .State.Health.Status}}' group7-db || echo "Health check not configured, inspecting logs..."
-          docker logs group7-db | grep -i "ready for connections" || true
+          docker compose logs db | grep -i "ready for connections" || true
 
       - name: Fetch runtime container application output
         run: docker compose logs app
