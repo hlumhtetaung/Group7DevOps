@@ -1,68 +1,172 @@
-# CI pipeline executing compilation, artifact verification,
-# database connectivity check, and container testing via Maven and Docker.
+# CI pipeline for Group 7: unit testing, integration testing,
+# merged JaCoCo code coverage + Codecov, JAR packaging, and Docker Compose check.
 
 name: Group 7 Java CI & Database Container Verification
 
-# Trigger execution on every push event to the repo.
 on:
   push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
 
 jobs:
-  build:
-    name: Group 7 Assessment Pipeline Execution
-
-    # Host job execution on an Ubuntu virtual environment.
+  unit-testing:
+    name: Unit Testing
     runs-on: ubuntu-22.04
 
     steps:
-
-      # Fetch latest repository code.
       - name: Fetch source files from repository
         uses: actions/checkout@v4
 
-      # Configure Java environment alongside Maven package caching.
       - name: Initialize OpenJDK environment
         uses: actions/setup-java@v4
         with:
-          java-version: '26'
+          java-version: '21'
           distribution: 'temurin'
           cache: maven
 
-      # Execute full compilation cycle to generate deployable executable archive.
-      - name: Compile and package application (mvn clean package)
-        run: mvn clean package
+      - name: Run Unit Testing
+        run: mvn "-Dtest=!com.napier.group7.AppIntegrationTest" test
 
-      - name: Print Surefire Test Reports
+      - name: Print Surefire Unit Testing Reports on Failure
         if: failure()
         run: cat target/surefire-reports/*.txt
 
-      # Confirm artifact creation in target directory.
-      - name: Inspect built artifact in target directory
-        run: ls -lh target/*.jar
+      - name: Upload Unit Testing JaCoCo Execution Data
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-unit-exec
+          path: target/jacoco.exec
 
-      # Construct local container image using root Dockerfile.
-      - name: Assemble application Docker image
-        run: docker build -t devopsimage .
+  integration-testing:
+    name: Integration Testing
+    runs-on: ubuntu-22.04
+    needs: unit-testing
 
-      # Use Docker Compose or spin up containers matching your service structure.
-      - name: Spin up application and database services via Docker Compose
-        run: docker compose up -d
+    steps:
+      - name: Fetch source files from repository
+        uses: actions/checkout@v4
 
-      # Pause execution briefly to allow service startup and database initialization.
-      - name: Delay for container bootstrap and DB readiness
-        run: sleep 10
+      - name: Initialize OpenJDK environment
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
 
-      # Check database connection and container health status.
-      - name: Test and Verify Database Connection Success
+      - name: Start MySQL Database Container
         run: |
-          echo "Checking database container health status..."
-          docker inspect --format='{{json .State.Health.Status}}' group7-db || echo "Health check not configured, inspecting logs..."
-          docker logs group7-db | grep -i "ready for connections" || true
+          docker run -d --name group7-db \
+            -e MYSQL_ROOT_PASSWORD=password \
+            -p 3307:3306 \
+            -v "${{ github.workspace }}/db/world.sql:/docker-entrypoint-initdb.d/world.sql" \
+            mysql:8.4
 
-      # Retrieve standard console output to confirm app startup state.
-      - name: Fetch runtime container application output
-        run: docker compose logs app
+      - name: Wait for Database Readiness
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec group7-db mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent; then
+              echo "MySQL is ready!"
+              break
+            fi
+            echo "Waiting for MySQL... ($i)"
+            sleep 2
+          done
 
-      # Gracefully shut down active containers post-test.
-      - name: Teardown running containers and services
-        run: docker compose down
+      - name: Run Integration Testing
+        run: mvn -Dtest="com.napier.group7.AppIntegrationTest" test
+
+      - name: Print Surefire Integration Testing Reports on Failure
+        if: failure()
+        run: cat target/surefire-reports/*.txt
+
+      - name: Upload Integration Testing JaCoCo Execution Data
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-integration-exec
+          path: target/jacoco.exec
+
+      - name: Clean Up Standalone DB Container
+        if: always()
+        run: docker rm -f group7-db || true
+
+  code-coverage:
+    name: Code coverage
+    runs-on: ubuntu-22.04
+    needs: [unit-testing, integration-testing]
+
+    steps:
+      - name: Fetch source files from repository
+        uses: actions/checkout@v4
+
+      - name: Initialize OpenJDK environment
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Download Unit Testing JaCoCo Execution Data
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-unit-exec
+          path: target/jacoco-unit
+
+      - name: Download Integration Testing JaCoCo Execution Data
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-integration-exec
+          path: target/jacoco-integration
+
+      - name: Merge Unit & Integration Coverage Data and Generate Report
+        run: |
+          cp target/jacoco-unit/jacoco.exec target/jacoco-unit.exec
+          cp target/jacoco-integration/jacoco.exec target/jacoco.exec
+          mvn jacoco:merge@merge jacoco:report@report
+
+      - name: Print Code Coverage Summary
+        run: |
+          python3 -c '
+          import xml.etree.ElementTree as ET
+          root = ET.parse("target/site/jacoco/jacoco.xml").getroot()
+          for c in root.findall("counter"):
+              ctype = c.attrib["type"]
+              covered = int(c.attrib["covered"])
+              missed = int(c.attrib["missed"])
+              total = covered + missed
+              pct = (covered / total * 100) if total else 0
+              print(f"{ctype}: {pct:.2f}% ({covered}/{total})")
+          '
+
+      - name: Upload Code Coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: target/site/jacoco/jacoco.xml
+          fail_ci_if_error: true
+
+      - name: Upload Code Coverage Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-coverage-report
+          path: target/site/jacoco
+          if-no-files-found: ignore
+
+  build:
+    name: Group 7 Assessment Pipeline Execution
+    runs-on: ubuntu-22.04
+    needs: [unit-testing, integration-testing, code-coverage]
+
+    steps:
+      - name: Fetch source files from repository
+        uses: actions/checkout@v4
+
+      - name: Initialize OpenJDK environment
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Compile and package application (mvn clean package -DskipTests)
