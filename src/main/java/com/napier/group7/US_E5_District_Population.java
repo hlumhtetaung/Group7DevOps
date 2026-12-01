@@ -1,18 +1,16 @@
 package com.napier.group7;
 
 import java.sql.*;
-import java.util.Scanner;
 
 public class US_E5_District_Population {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_DISTRICT = "California";
 
-    public static void main(String[] args) throws SQLException {
-
-        Connection con = null;
+    public static void generateReport(Connection con, String selectedDistrict) throws SQLException {
         int retries = 10;
 
         // Establish database connection
@@ -20,6 +18,10 @@ public class US_E5_District_Population {
             System.out.println("Connecting to database, attempt " + i);
 
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -48,8 +50,7 @@ public class US_E5_District_Population {
 
         try (Connection connection = con;
              Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(districtQuery);
-             Scanner sc = new Scanner(System.in)) {
+             ResultSet rs = stmt.executeQuery(districtQuery)) {
 
             System.out.println("\nAvailable Districts:");
 
@@ -57,10 +58,12 @@ public class US_E5_District_Population {
                 System.out.println(rs.getString("District"));
             }
 
-            // Get user input
-            System.out.print(
-                    "\nEnter the district name to view total population: ");
-            String selectedDistrict = sc.nextLine().trim();
+            // Use default district if not provided
+            if (selectedDistrict == null || selectedDistrict.trim().isEmpty()) {
+                selectedDistrict = DEFAULT_DISTRICT;
+            } else {
+                selectedDistrict = selectedDistrict.trim();
+            }
 
             // Calculate total population of the selected district
             String populationQuery =

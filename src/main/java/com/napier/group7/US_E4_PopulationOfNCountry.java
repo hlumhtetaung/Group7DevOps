@@ -1,21 +1,24 @@
 package com.napier.group7;
 
 import java.sql.*;
-import java.util.Scanner;
 
 public class US_E4_PopulationOfNCountry {
-    private static final String URL = "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+    private static final String URL = "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_COUNTRY = "United States";
 
-    public static void main() throws SQLException {
-        Connection con = null;
+    public static void generateReport(Connection con, String selectedCountry) throws SQLException {
         int retries = 10;
 
         // Establish connection
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -57,10 +60,12 @@ public class US_E4_PopulationOfNCountry {
         rs.close();
         stmt.close();
 
-        // Get user input
-        Scanner sc = new Scanner(System.in);
-        System.out.print("\nEnter the country name to view total population: ");
-        String selectedCountry = sc.nextLine();
+        // Use default country if not provided
+        if (selectedCountry == null || selectedCountry.trim().isEmpty()) {
+            selectedCountry = DEFAULT_COUNTRY;
+        } else {
+            selectedCountry = selectedCountry.trim();
+        }
 
         // Query using PreparedStatement
         String final_query = "SELECT Name, SUM(Population) AS Total_Population FROM country WHERE Name = ? GROUP BY Name";

@@ -1,4 +1,3 @@
-
 package com.napier.group7;
 
 import java.sql.Connection;
@@ -13,11 +12,11 @@ public class US_A1_AllCountries {
 
         String sql =
                 "SELECT country.Code, country.Name, " +
-                "country.Continent, country.Region, " +
-                "country.Population, city.Name AS Capital " +
-                "FROM country " +
-                "LEFT JOIN city ON country.Capital = city.ID " +
-                "ORDER BY country.Population DESC";
+                        "country.Continent, country.Region, " +
+                        "country.Population, city.Name AS Capital " +
+                        "FROM country " +
+                        "LEFT JOIN city ON country.Capital = city.ID " +
+                        "ORDER BY country.Population DESC";
 
         try (Statement stmt = con.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {

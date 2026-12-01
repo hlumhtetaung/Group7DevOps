@@ -5,25 +5,20 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class ContinentCitiesQuery {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_CONTINENT = "Europe";
 
-    public static void main(String[] args) {
-        // Determine continent input: check command-line arguments first, otherwise ask user
-        String targetContinent;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetContinent = args[0];
+    public static void generateReport(Connection con, String targetContinent) {
+        if (targetContinent == null || targetContinent.trim().isEmpty()) {
+            targetContinent = DEFAULT_CONTINENT;
         } else {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter Continent Name (e.g., Europe, Asia, North America, Africa): ");
-            targetContinent = scanner.nextLine().trim();
+            targetContinent = targetContinent.trim();
         }
 
         if (targetContinent.isEmpty()) {
@@ -31,12 +26,15 @@ public class ContinentCitiesQuery {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -56,8 +54,8 @@ public class ContinentCitiesQuery {
         }
 
         /*
-         * US-B2 Query: All cities in a selected continent ordered by population (largest to smallest).
-         * Matches against country.Continent (e.g., 'Europe', 'Asia').
+- US-B2 Query: All cities in a selected continent ordered by population (largest to smallest).
+- Matches against country.Continent (e.g., 'Europe', 'Asia').
          */
         String sql = "SELECT city.Name, country.Name AS CountryName, country.Continent, city.District, city.Population " +
                 "FROM city " +
