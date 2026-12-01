@@ -1,14 +1,13 @@
 package com.napier.group7;
 
 import java.sql.*;
-import java.util.Scanner;
 
 public class US_E3_TotalPopNregion {
 
-    // Local test settings matching the reference code
-    private static final String URL = "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+    private static final String URL = "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_REGION = "Southeast Asia";
 
     public static void generateReport(Connection con, String selectedRegion) {
         int retries = 10;
@@ -52,9 +51,9 @@ public class US_E3_TotalPopNregion {
 
         // Define the region for the query if not provided
         if (selectedRegion == null || selectedRegion.trim().isEmpty()) {
-            Scanner sc = new Scanner(System.in);
-            System.out.print("\nEnter the region name to view total population: ");
-            selectedRegion = sc.nextLine();
+            selectedRegion = DEFAULT_REGION;
+        } else {
+            selectedRegion = selectedRegion.trim();
         }
 
         // Execute the query using a PreparedStatement

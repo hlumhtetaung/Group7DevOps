@@ -1,12 +1,12 @@
 package com.napier.group7;
 
 import java.sql.*;
-import java.util.Scanner;
 
 public class US_E4_PopulationOfNCountry {
-    private static final String URL = "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+    private static final String URL = "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_COUNTRY = "United States";
 
     public static void generateReport(Connection con, String selectedCountry) throws SQLException {
         int retries = 10;
@@ -60,11 +60,11 @@ public class US_E4_PopulationOfNCountry {
         rs.close();
         stmt.close();
 
-        // Get user input if not provided
+        // Use default country if not provided
         if (selectedCountry == null || selectedCountry.trim().isEmpty()) {
-            Scanner sc = new Scanner(System.in);
-            System.out.print("\nEnter the country name to view total population: ");
-            selectedCountry = sc.nextLine();
+            selectedCountry = DEFAULT_COUNTRY;
+        } else {
+            selectedCountry = selectedCountry.trim();
         }
 
         // Query using PreparedStatement

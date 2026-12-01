@@ -5,15 +5,15 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class TopPopulatedCitiesInContinent {
 
-    // Local test settings. The port matches docker-compose.yml (3307).
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_CONTINENT = "Asia";
+    private static final int DEFAULT_TOP_N = 10;
 
     public static void generateReport(Connection con, String continent, int n) {
         int retries = 10;
@@ -43,27 +43,16 @@ public class TopPopulatedCitiesInContinent {
             return;
         }
 
-        Scanner scanner = null;
-
-        // Get continent from parameter if provided, otherwise prompt user
+        // Get continent from parameter if provided, otherwise use default
         if (continent == null || continent.trim().isEmpty()) {
-            scanner = new Scanner(System.in);
-            System.out.print("Enter the continent name (e.g., Asia, Europe, Africa): ");
-            continent = scanner.nextLine().trim();
+            continent = DEFAULT_CONTINENT;
         } else {
             continent = continent.trim();
         }
 
-        // Get N from parameter if positive, otherwise prompt user
+        // Get N from parameter if positive, otherwise use default
         if (n <= 0) {
-            n = 10; // Default fallback
-            if (scanner == null) {
-                scanner = new Scanner(System.in);
-            }
-            System.out.print("Enter the number of top populated cities to view (N): ");
-            if (scanner.hasNextInt()) {
-                n = scanner.nextInt();
-            }
+            n = DEFAULT_TOP_N;
         }
 
         // SQL query joining city and country, filtering by continent, ordered by population descending

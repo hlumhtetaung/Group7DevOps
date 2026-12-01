@@ -1,19 +1,25 @@
 package com.napier.group7;
 
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Scanner;
 
 public class WorldDatabaseConnectionApp {
 
-    private static final String DEFAULT_HOST = getEnv("DB_HOST", "127.0.0.1");
-    private static final String DEFAULT_PORT = getEnv("DB_PORT", "3307");
+    private static final String DEFAULT_HOST = getEnv("DB_HOST", "db");
+    private static final String DEFAULT_PORT = getEnv("DB_PORT", "3306");
     private static final String USER = getEnv("DB_USER", "root");
     private static final String PASSWORD = getEnv("DB_PASSWORD", "password");
+
+    private static final int SELECTED_REPORT = 1;
+    private static final int DEFAULT_TOP_N = 10;
+    private static final String DEFAULT_CONTINENT = "Asia";
+    private static final String DEFAULT_REGION = "Southeast Asia";
+    private static final String DEFAULT_COUNTRY = "United Kingdom";
+    private static final String DEFAULT_DISTRICT = "California";
+    private static final String DEFAULT_CITY = "London";
 
     private Connection con;
 
@@ -85,10 +91,6 @@ public class WorldDatabaseConnectionApp {
     }
 
     public void generateReport(Connection connection, String location, int delayMillis) {
-        generateReport(connection, location, delayMillis, System.in);
-    }
-
-    void generateReport(Connection connection, String location, int delayMillis, InputStream inputStream) {
         try {
             if (connection == null || connection.isClosed()) {
                 String targetLocation = (location == null || location.trim().isEmpty())
@@ -110,7 +112,7 @@ public class WorldDatabaseConnectionApp {
             return;
         }
 
-        try (Scanner scanner = new Scanner(inputStream)) {
+        try {
             try (Statement stmt = connection.createStatement();
                  ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM country")) {
                 if (rs.next()) {
@@ -118,211 +120,107 @@ public class WorldDatabaseConnectionApp {
                 }
             }
 
-            int choice = 0;
-            do {
-                System.out.println("\nWORLD DATABASE REPORTING SYSTEM");
-                System.out.println("1. All Countries");
-                System.out.println("2. Countries by Continent");
-                System.out.println("3. Countries by Region");
-                System.out.println("4. Top N Countries Worldwide");
-                System.out.println("5. Top N Countries by Continent");
-                System.out.println("6. Top N Countries by Region");
-                System.out.println("7. Total Population in Region");
-                System.out.println("8. Population of N Country");
-                System.out.println("9. District Population");
-                System.out.println("10. City Population");
-                System.out.println("11. Language Comparison");
-                System.out.println("12. Continent Distribution");
-                System.out.println("13. Region Distribution");
-                System.out.println("14. Country-City Query");
-                System.out.println("15. Region Cities Query");
-                System.out.println("16. City Query");
-                System.out.println("17. Top Populated Cities");
-                System.out.println("18. Top Populated Cities in Continent");
-                System.out.println("19. Continent Population Report");
-                System.out.println("20. Country Distributions Report");
-                System.out.println("21. Top Populated Cities in Country");
-                System.out.println("22. Top Populated Cities in District");
-                System.out.println("23. World Population Report");
-                System.out.println("0. Exit");
+            System.out.println("\nWORLD DATABASE REPORTING SYSTEM");
+            System.out.println("Selected report option: " + SELECTED_REPORT);
 
-                System.out.print("\nEnter your choice: ");
-
-                boolean hasValidChoice = false;
-                while (scanner.hasNext()) {
-                    if (scanner.hasNextInt()) {
-                        choice = scanner.nextInt();
-                        if (scanner.hasNextLine()) {
-                            scanner.nextLine();
-                        }
-                        hasValidChoice = true;
-                        break;
-                    } else {
-                        System.out.println("Please enter a valid number.");
-                        scanner.next();
-                        System.out.print("Enter your choice: ");
-                    }
-                }
-
-                if (!hasValidChoice) {
-                    System.out.println("\nNo input available; exiting.");
-                    choice = 0;
+            switch (SELECTED_REPORT) {
+                case 1:
+                    US_A1_AllCountries.generateAllCountriesReport(connection);
                     break;
-                }
-
-                switch (choice) {
-                    case 1:
-                        US_A1_AllCountries.generateAllCountriesReport(connection);
-                        break;
-                    case 2: {
-                        System.out.print("Enter continent: ");
-                        String continent = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        US_A2_CountriesByContinent
-                                .generateCountriesByContinentReport(connection, continent);
-                        break;
+                case 2:
+                    US_A2_CountriesByContinent
+                            .generateCountriesByContinentReport(connection, DEFAULT_CONTINENT);
+                    break;
+                case 3:
+                    US_A3_CountriesByRegion
+                            .generateCountriesByRegionReport(connection, DEFAULT_REGION);
+                    break;
+                case 4:
+                    US_A4_TopNCountriesWorldwide
+                            .generateTopNCountriesWorldwide(connection, DEFAULT_TOP_N);
+                    break;
+                case 5:
+                    US_A5_TopNCountriesByContinent
+                            .generateTopNCountriesByContinentReport(
+                                    connection, DEFAULT_CONTINENT, DEFAULT_TOP_N);
+                    break;
+                case 6:
+                    US_A6_TopNCountriesByRegion
+                            .generateTopNCountriesByRegionReport(
+                                    connection, DEFAULT_REGION, DEFAULT_TOP_N);
+                    break;
+                case 7:
+                    US_E3_TotalPopNregion.generateReport(connection, DEFAULT_REGION);
+                    break;
+                case 8:
+                    try {
+                        US_E4_PopulationOfNCountry.generateReport(connection, DEFAULT_COUNTRY);
+                    } catch (SQLException e) {
+                        System.out.println("Report failed: " + e.getMessage());
                     }
-                    case 3: {
-                        System.out.print("Enter region: ");
-                        String region = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        US_A3_CountriesByRegion
-                                .generateCountriesByRegionReport(connection, region);
-                        break;
+                    break;
+                case 9:
+                    try {
+                        US_E5_District_Population.generateReport(connection, DEFAULT_DISTRICT);
+                    } catch (SQLException e) {
+                        System.out.println("Report failed: " + e.getMessage());
                     }
-                    case 4: {
-                        System.out.print("Enter the number of countries: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        US_A4_TopNCountriesWorldwide
-                                .generateTopNCountriesWorldwide(connection, n);
-                        break;
+                    break;
+                case 10:
+                    try {
+                        US_E6_CityPopulation.generateReport(connection, DEFAULT_CITY);
+                    } catch (SQLException e) {
+                        System.out.println("Report failed: " + e.getMessage());
                     }
-                    case 5: {
-                        System.out.print("Enter continent: ");
-                        String continent = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        System.out.print("Enter the number of countries: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        US_A5_TopNCountriesByContinent
-                                .generateTopNCountriesByContinentReport(connection, continent, n);
-                        break;
-                    }
-                    case 6: {
-                        System.out.print("Enter region: ");
-                        String region = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        System.out.print("Enter the number of countries: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        US_A6_TopNCountriesByRegion
-                                .generateTopNCountriesByRegionReport(connection, region, n);
-                        break;
-                    }
-                    case 7: {
-                        System.out.print("Enter region: ");
-                        String region = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        US_E3_TotalPopNregion.generateReport(connection, region);
-                        break;
-                    }
-                    case 8: {
-                        System.out.print("Enter country: ");
-                        String country = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        try {
-                            US_E4_PopulationOfNCountry.generateReport(connection, country);
-                        } catch (SQLException e) {
-                            System.out.println("Report failed: " + e.getMessage());
-                        }
-                        break;
-                    }
-                    case 9: {
-                        System.out.print("Enter district: ");
-                        String district = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        try {
-                            US_E5_District_Population.generateReport(connection, district);
-                        } catch (SQLException e) {
-                            System.out.println("Report failed: " + e.getMessage());
-                        }
-                        break;
-                    }
-                    case 10: {
-                        System.out.print("Enter city: ");
-                        String city = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        try {
-                            US_E6_CityPopulation.generateReport(connection, city);
-                        } catch (SQLException e) {
-                            System.out.println("Report failed: " + e.getMessage());
-                        }
-                        break;
-                    }
-                    case 11:
-                        US_F1_LanguageComparison.generateReport(connection);
-                        break;
-                    case 12:
-                        ContinentDistributionReport.generateReport(connection);
-                        break;
-                    case 13:
-                        RegionDistributionReport.generateReport(connection);
-                        break;
-                    case 14: {
-                        System.out.print("Enter country: ");
-                        String country = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        CountryCityQuery.generateReport(connection, country);
-                        break;
-                    }
-                    case 15: {
-                        System.out.print("Enter region: ");
-                        String region = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        RegionCitiesQuery.generateReport(connection, region);
-                        break;
-                    }
-                    case 16: {
-                        System.out.print("Enter city: ");
-                        String city = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        City_Query.generateReport(connection, city);
-                        break;
-                    }
-                    case 17: {
-                        System.out.print("Enter N: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        TopPopulatedCities.generateReport(connection, n);
-                        break;
-                    }
-                    case 18: {
-                        System.out.print("Enter continent: ");
-                        String continent = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        System.out.print("Enter N: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        TopPopulatedCitiesInContinent.generateReport(connection, continent, n);
-                        break;
-                    }
-                    case 19:
-                        ContinentPopulationReport.generateReport(connection);
-                        break;
-                    case 20:
-                        CountryDistributionReport.generateReport(connection);
-                        break;
-                    case 21: {
-                        System.out.print("Enter country: ");
-                        String country = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        System.out.print("Enter N: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        TopPopulatedCitiesInCountry.generateReport(connection, country, n);
-                        break;
-                    }
-                    case 22: {
-                        System.out.print("Enter district: ");
-                        String district = scanner.hasNextLine() ? scanner.nextLine() : "";
-                        System.out.print("Enter N: ");
-                        int n = readIntOrDefault(scanner, 10);
-                        TopPopulatedCitiesInDistrict.generateReport(connection, district, n);
-                        break;
-                    }
-                    case 23:
-                        WorldPopulationReport.generateReport(connection);
-                        break;
-                    case 0:
-                        System.out.println("Exiting application...");
-                        break;
-                    default:
-                        System.out.println("Invalid choice. Please try again.");
-                }
-
-            } while (choice != 0);
+                    break;
+                case 11:
+                    US_F1_LanguageComparison.generateReport(connection);
+                    break;
+                case 12:
+                    ContinentDistributionReport.generateReport(connection);
+                    break;
+                case 13:
+                    RegionDistributionReport.generateReport(connection);
+                    break;
+                case 14:
+                    CountryCityQuery.generateReport(connection, DEFAULT_COUNTRY);
+                    break;
+                case 15:
+                    RegionCitiesQuery.generateReport(connection, DEFAULT_REGION);
+                    break;
+                case 16:
+                    City_Query.generateReport(connection, DEFAULT_CITY);
+                    break;
+                case 17:
+                    TopPopulatedCities.generateReport(connection, DEFAULT_TOP_N);
+                    break;
+                case 18:
+                    TopPopulatedCitiesInContinent
+                            .generateReport(connection, DEFAULT_CONTINENT, DEFAULT_TOP_N);
+                    break;
+                case 19:
+                    ContinentPopulationReport.generateReport(connection);
+                    break;
+                case 20:
+                    CountryDistributionReport.generateReport(connection);
+                    break;
+                case 21:
+                    TopPopulatedCitiesInCountry
+                            .generateReport(connection, DEFAULT_COUNTRY, DEFAULT_TOP_N);
+                    break;
+                case 22:
+                    TopPopulatedCitiesInDistrict
+                            .generateReport(connection, DEFAULT_DISTRICT, DEFAULT_TOP_N);
+                    break;
+                case 23:
+                    WorldPopulationReport.generateReport(connection);
+                    break;
+                case 0:
+                    System.out.println("Exiting application...");
+                    break;
+                default:
+                    System.out.println("Invalid choice.");
+            }
 
         } catch (SQLException e) {
             System.out.println("Database query failed: " + e.getMessage());
@@ -330,23 +228,5 @@ public class WorldDatabaseConnectionApp {
         } finally {
             disconnect();
         }
-    }
-
-    private int readIntOrDefault(Scanner scanner, int defaultValue) {
-        if (!scanner.hasNext()) {
-            return defaultValue;
-        }
-        if (scanner.hasNextInt()) {
-            int value = scanner.nextInt();
-            if (scanner.hasNextLine()) {
-                scanner.nextLine();
-            }
-            return value;
-        }
-        scanner.next();
-        if (scanner.hasNextLine()) {
-            scanner.nextLine();
-        }
-        return defaultValue;
     }
 }

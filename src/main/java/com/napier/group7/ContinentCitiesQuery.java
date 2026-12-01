@@ -5,21 +5,18 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class ContinentCitiesQuery {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_CONTINENT = "Europe";
 
     public static void generateReport(Connection con, String targetContinent) {
-        // Determine continent input: check parameter first, otherwise ask user
         if (targetContinent == null || targetContinent.trim().isEmpty()) {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter Continent Name (e.g., Europe, Asia, North America, Africa): ");
-            targetContinent = scanner.nextLine().trim();
+            targetContinent = DEFAULT_CONTINENT;
         } else {
             targetContinent = targetContinent.trim();
         }

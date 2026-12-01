@@ -5,21 +5,18 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class City_Query {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_DISTRICT = "California";
 
     public static void generateReport(Connection con, String targetDistrict) {
-        // Determine district: check parameter first, otherwise ask user
         if (targetDistrict == null || targetDistrict.trim().isEmpty()) {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter District Name (e.g., Texas, Kabol, California): ");
-            targetDistrict = scanner.nextLine().trim();
+            targetDistrict = DEFAULT_DISTRICT;
         } else {
             targetDistrict = targetDistrict.trim();
         }

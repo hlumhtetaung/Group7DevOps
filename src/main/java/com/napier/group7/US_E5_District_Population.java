@@ -1,14 +1,14 @@
 package com.napier.group7;
 
 import java.sql.*;
-import java.util.Scanner;
 
 public class US_E5_District_Population {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_DISTRICT = "California";
 
     public static void generateReport(Connection con, String selectedDistrict) throws SQLException {
         int retries = 10;
@@ -58,12 +58,9 @@ public class US_E5_District_Population {
                 System.out.println(rs.getString("District"));
             }
 
-            // Get user input if not provided
+            // Use default district if not provided
             if (selectedDistrict == null || selectedDistrict.trim().isEmpty()) {
-                Scanner sc = new Scanner(System.in);
-                System.out.print(
-                        "\nEnter the district name to view total population: ");
-                selectedDistrict = sc.nextLine().trim();
+                selectedDistrict = DEFAULT_DISTRICT;
             } else {
                 selectedDistrict = selectedDistrict.trim();
             }

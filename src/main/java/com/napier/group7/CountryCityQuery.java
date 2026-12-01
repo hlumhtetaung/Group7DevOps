@@ -5,21 +5,18 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class CountryCityQuery {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_COUNTRY = "United Kingdom";
 
     public static void generateReport(Connection con, String targetCountry) {
-        // Determine country input: check parameter first, otherwise ask user
         if (targetCountry == null || targetCountry.trim().isEmpty()) {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter Country Name or 3-letter Code (e.g., United Kingdom, FRA, Japan): ");
-            targetCountry = scanner.nextLine().trim();
+            targetCountry = DEFAULT_COUNTRY;
         } else {
             targetCountry = targetCountry.trim();
         }

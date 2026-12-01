@@ -1,14 +1,14 @@
 package com.napier.group7;
 
 import java.sql.*;
-import java.util.Scanner;
 
 public class US_E6_CityPopulation {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_CITY = "London";
 
     public static void generateReport(Connection con, String selectedCity) throws SQLException {
         int retries = 10;
@@ -56,12 +56,9 @@ public class US_E6_CityPopulation {
                 System.out.println(rs.getString("Name"));
             }
 
-            // Get user input if not provided
+            // Use default city if not provided
             if (selectedCity == null || selectedCity.trim().isEmpty()) {
-                Scanner sc = new Scanner(System.in);
-                System.out.print(
-                        "\nEnter the city name to view its population: ");
-                selectedCity = sc.nextLine().trim();
+                selectedCity = DEFAULT_CITY;
             } else {
                 selectedCity = selectedCity.trim();
             }

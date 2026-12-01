@@ -5,21 +5,18 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class RegionCitiesQuery {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final String DEFAULT_REGION = "Southeast Asia";
 
     public static void generateReport(Connection con, String targetRegion) {
-        // Determine region input: check parameter first, otherwise ask user
         if (targetRegion == null || targetRegion.trim().isEmpty()) {
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter Region Name (e.g., Western Europe, Caribbean, Southeast Asia): ");
-            targetRegion = scanner.nextLine().trim();
+            targetRegion = DEFAULT_REGION;
         } else {
             targetRegion = targetRegion.trim();
         }

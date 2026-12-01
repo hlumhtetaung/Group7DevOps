@@ -5,15 +5,14 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class TopPopulatedCities {
 
-    // Local test settings. The port matches docker-compose.yml (3307).
     private static final String URL =
-            "jdbc:mysql://localhost:3307/world?useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://db:3306/world?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "root";
     private static final String PASSWORD = "password";
+    private static final int DEFAULT_TOP_N = 10;
 
     public static void generateReport(Connection con, int n) {
         int retries = 10;
@@ -43,14 +42,8 @@ public class TopPopulatedCities {
             return;
         }
 
-        // Get N from parameter if not positive, otherwise prompt user
         if (n <= 0) {
-            n = 10; // Default fallback
-            Scanner scanner = new Scanner(System.in);
-            System.out.print("Enter the number of top populated cities to view (N): ");
-            if (scanner.hasNextInt()) {
-                n = scanner.nextInt();
-            }
+            n = DEFAULT_TOP_N;
         }
 
         // SQL query joining city and country tables, ordered by population descending
