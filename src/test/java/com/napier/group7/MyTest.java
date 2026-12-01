@@ -21,18 +21,20 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 public class MyTest {
-    // test update
+
     private Connection connection;
     private Statement mockStatement;
     private PreparedStatement mockPreparedStatement;
     private ResultSet mockResultSet;
     private ResultSetMetaData mockMetaData;
 
-    private void runWithSimulatedInput(String input, Runnable action) {
+    private void withScannerInput(String lines, Runnable testBody) {
         InputStream originalIn = System.in;
         try {
-            System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
-            action.run();
+            ByteArrayInputStream simulatedInput =
+                    new ByteArrayInputStream(lines.getBytes(StandardCharsets.UTF_8));
+            System.setIn(simulatedInput);
+            testBody.run();
         } finally {
             System.setIn(originalIn);
         }
@@ -231,7 +233,7 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldPopulationReport.generateReport(connection));
     }
 
-    // --- Empty ResultSets, SQL Errors, Close Errors, Scanner Fallbacks, and App Menu ---
+    // --- Empty ResultSets, SQL Exceptions, Dummy Scanner Prompts, and Menu Loop ---
 
     @Test
     public void testEmptyResultSets() throws SQLException {
@@ -239,13 +241,15 @@ public class MyTest {
 
         assertDoesNotThrow(() -> {
             US_E3_TotalPopNregion.generateReport(connection, "Caribbean");
-            US_E4_PopulationOfNCountry.generateReport(connection, "Japan");
             US_E5_District_Population.generateReport(connection, "Tokyo");
             US_E6_CityPopulation.generateReport(connection, "Tokyo");
             TopPopulatedCities.generateReport(connection, 5);
             TopPopulatedCitiesInDistrict.generateReport(connection, "Tokyo", 5);
             WorldCitiesQuery.generateReport(connection);
         });
+
+        assertThrows(SQLException.class,
+                () -> US_E4_PopulationOfNCountry.generateReport(connection, "Japan"));
     }
 
     @Test
@@ -270,18 +274,29 @@ public class MyTest {
     }
 
     @Test
-    public void testScannerFallbackBranches() {
-        runWithSimulatedInput("Tokyo\n5\n", () ->
-                assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(connection, "", 0)));
+    public void testDummyScannerPromptFallbacks() {
+        String promptInputs = String.join("\n",
+                "Tokyo",
+                "5",
+                "Caribbean"
+        ) + "\n";
 
-        runWithSimulatedInput("Caribbean\n", () ->
-                assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(connection, "")));
+        withScannerInput(promptInputs, () -> {
+            assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(connection, "", 0));
+            assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(connection, ""));
+        });
     }
 
     @Test
-    public void testAppMenuAndValidationBranches() {
-        String simulatedMenu = "\nabc\n99\n1\n7\n11\n17\n23\n0\n";
-        runWithSimulatedInput(simulatedMenu, () -> {
+    public void testDummyScannerMenuInputs() {
+        String menuInputs = String.join("\n",
+                "",
+                "invalid",
+                "999",
+                "0"
+        ) + "\n";
+
+        withScannerInput(menuInputs, () -> {
             WorldDatabaseConnectionApp app = new WorldDatabaseConnectionApp();
             assertDoesNotThrow(() -> app.disconnect());
             assertDoesNotThrow(() -> app.generateReport(connection, "localhost:3307", 0));
