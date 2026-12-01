@@ -130,11 +130,12 @@ jobs:
           import xml.etree.ElementTree as ET
           root = ET.parse("target/site/jacoco/jacoco.xml").getroot()
           for c in root.findall("counter"):
+              ctype = c.attrib["type"]
               covered = int(c.attrib["covered"])
               missed = int(c.attrib["missed"])
               total = covered + missed
               pct = (covered / total * 100) if total else 0
-              print(f"{c.attrib[\"type\"]}: {pct:.2f}% ({covered}/{total})")
+              print(f"{ctype}: {pct:.2f}% ({covered}/{total})")
           '
 
       - name: Upload Code Coverage to Codecov
