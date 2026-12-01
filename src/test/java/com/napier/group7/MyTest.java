@@ -236,20 +236,18 @@ public class MyTest {
     // --- Empty ResultSets, SQL Exceptions, Dummy Scanner Prompts, and Menu Loop ---
 
     @Test
-    public void testEmptyResultSets() throws SQLException {
+    public void testEmptyResultSets() throws Exception {
         when(mockResultSet.next()).thenReturn(false);
 
         assertDoesNotThrow(() -> {
             US_E3_TotalPopNregion.generateReport(connection, "Caribbean");
+            US_E4_PopulationOfNCountry.generateReport(connection, "Japan");
             US_E5_District_Population.generateReport(connection, "Tokyo");
             US_E6_CityPopulation.generateReport(connection, "Tokyo");
             TopPopulatedCities.generateReport(connection, 5);
             TopPopulatedCitiesInDistrict.generateReport(connection, "Tokyo", 5);
             WorldCitiesQuery.generateReport(connection);
         });
-
-        assertThrows(SQLException.class,
-                () -> US_E4_PopulationOfNCountry.generateReport(connection, "Japan"));
     }
 
     @Test
@@ -275,16 +273,24 @@ public class MyTest {
 
     @Test
     public void testDummyScannerPromptFallbacks() {
-        String promptInputs = String.join("\n",
+        String districtAndLimitInputs = String.join("\n",
                 "Tokyo",
                 "5",
-                "Caribbean"
+                "10",
+                "10"
         ) + "\n";
 
-        withScannerInput(promptInputs, () -> {
-            assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(connection, "", 0));
-            assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(connection, ""));
-        });
+        withScannerInput(districtAndLimitInputs, () ->
+                assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(connection, "", 0)));
+
+        String regionInputs = String.join("\n",
+                "Caribbean",
+                "Asia",
+                "10"
+        ) + "\n";
+
+        withScannerInput(regionInputs, () ->
+                assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(connection, "")));
     }
 
     @Test
