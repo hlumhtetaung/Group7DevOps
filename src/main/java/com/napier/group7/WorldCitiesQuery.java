@@ -13,13 +13,16 @@ public class WorldCitiesQuery {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con) {
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -39,8 +42,8 @@ public class WorldCitiesQuery {
         }
 
         /*
-         * US-B1 Query: All cities in the world ordered by population (largest to smallest).
-         * Joins city and country to display full details worldwide.
+- US-B1 Query: All cities in the world ordered by population (largest to smallest).
+- Joins city and country to display full details worldwide.
          */
         String sql = "SELECT city.Name, country.Name AS CountryName, city.District, city.Population " +
                 "FROM city " +

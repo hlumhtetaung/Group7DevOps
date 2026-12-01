@@ -15,13 +15,16 @@ public class TopPopulatedCitiesInRegion {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con, String region, int n) {
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected");
                 break;
@@ -40,17 +43,27 @@ public class TopPopulatedCitiesInRegion {
             return;
         }
 
-        Scanner scanner = new Scanner(System.in);
+        Scanner scanner = null;
 
-        // Get region from user input
-        System.out.print("Enter the region name (e.g., Caribbean, Western Europe, Southeast Asia): ");
-        String region = scanner.nextLine().trim();
+        // Get region from parameter if provided, otherwise prompt user
+        if (region == null || region.trim().isEmpty()) {
+            scanner = new Scanner(System.in);
+            System.out.print("Enter the region name (e.g., Caribbean, Western Europe, Southeast Asia): ");
+            region = scanner.nextLine().trim();
+        } else {
+            region = region.trim();
+        }
 
-        // Get N from user input
-        System.out.print("Enter the number of top populated cities to view (N): ");
-        int n = 10; // Default fallback
-        if (scanner.hasNextInt()) {
-            n = scanner.nextInt();
+        // Get N from parameter if positive, otherwise prompt user
+        if (n <= 0) {
+            n = 10; // Default fallback
+            if (scanner == null) {
+                scanner = new Scanner(System.in);
+            }
+            System.out.print("Enter the number of top populated cities to view (N): ");
+            if (scanner.hasNextInt()) {
+                n = scanner.nextInt();
+            }
         }
 
         // SQL query joining city and country, filtering by region, ordered by population descending

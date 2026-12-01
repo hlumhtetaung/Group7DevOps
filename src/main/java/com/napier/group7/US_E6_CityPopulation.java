@@ -10,9 +10,7 @@ public class US_E6_CityPopulation {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) throws SQLException {
-
-        Connection con = null;
+    public static void generateReport(Connection con, String selectedCity) throws SQLException {
         int retries = 10;
 
         // Establish database connection
@@ -20,6 +18,10 @@ public class US_E6_CityPopulation {
             System.out.println("Connecting to database, attempt " + i);
 
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -46,8 +48,7 @@ public class US_E6_CityPopulation {
 
         try (Connection connection = con;
              Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(cityQuery);
-             Scanner sc = new Scanner(System.in)) {
+             ResultSet rs = stmt.executeQuery(cityQuery)) {
 
             System.out.println("\nAvailable Cities:");
 
@@ -55,10 +56,15 @@ public class US_E6_CityPopulation {
                 System.out.println(rs.getString("Name"));
             }
 
-            // Get user input
-            System.out.print(
-                    "\nEnter the city name to view its population: ");
-            String selectedCity = sc.nextLine().trim();
+            // Get user input if not provided
+            if (selectedCity == null || selectedCity.trim().isEmpty()) {
+                Scanner sc = new Scanner(System.in);
+                System.out.print(
+                        "\nEnter the city name to view its population: ");
+                selectedCity = sc.nextLine().trim();
+            } else {
+                selectedCity = selectedCity.trim();
+            }
 
             // Query the population of the selected city
             String populationQuery =

@@ -1,6 +1,5 @@
 package com.napier.group7;
 
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -15,16 +14,14 @@ public class RegionCitiesQuery {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        // Determine region input: check command-line arguments first, otherwise ask user
-        String targetRegion;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetRegion = args[0];
-        } else {
+    public static void generateReport(Connection con, String targetRegion) {
+        // Determine region input: check parameter first, otherwise ask user
+        if (targetRegion == null || targetRegion.trim().isEmpty()) {
             Scanner scanner = new Scanner(System.in);
             System.out.print("Enter Region Name (e.g., Western Europe, Caribbean, Southeast Asia): ");
             targetRegion = scanner.nextLine().trim();
+        } else {
+            targetRegion = targetRegion.trim();
         }
 
         if (targetRegion.isEmpty()) {
@@ -32,12 +29,15 @@ public class RegionCitiesQuery {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -57,8 +57,8 @@ public class RegionCitiesQuery {
         }
 
         /*
-         * US-B3 Query: All cities in a selected region ordered by population (largest to smallest).
-         * Matches against country.Region (e.g., 'Western Europe').
+- US-B3 Query: All cities in a selected region ordered by population (largest to smallest).
+- Matches against country.Region (e.g., 'Western Europe').
          */
         String sql = "SELECT city.Name, country.Name AS CountryName, country.Region, city.District, city.Population " +
                 "FROM city " +
@@ -103,6 +103,3 @@ public class RegionCitiesQuery {
         }
     }
 }
-
-
-

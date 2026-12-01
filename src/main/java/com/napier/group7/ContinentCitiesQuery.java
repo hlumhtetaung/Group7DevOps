@@ -14,16 +14,14 @@ public class ContinentCitiesQuery {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        // Determine continent input: check command-line arguments first, otherwise ask user
-        String targetContinent;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetContinent = args[0];
-        } else {
+    public static void generateReport(Connection con, String targetContinent) {
+        // Determine continent input: check parameter first, otherwise ask user
+        if (targetContinent == null || targetContinent.trim().isEmpty()) {
             Scanner scanner = new Scanner(System.in);
             System.out.print("Enter Continent Name (e.g., Europe, Asia, North America, Africa): ");
             targetContinent = scanner.nextLine().trim();
+        } else {
+            targetContinent = targetContinent.trim();
         }
 
         if (targetContinent.isEmpty()) {
@@ -31,12 +29,15 @@ public class ContinentCitiesQuery {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -56,8 +57,8 @@ public class ContinentCitiesQuery {
         }
 
         /*
-         * US-B2 Query: All cities in a selected continent ordered by population (largest to smallest).
-         * Matches against country.Continent (e.g., 'Europe', 'Asia').
+- US-B2 Query: All cities in a selected continent ordered by population (largest to smallest).
+- Matches against country.Continent (e.g., 'Europe', 'Asia').
          */
         String sql = "SELECT city.Name, country.Name AS CountryName, country.Continent, city.District, city.Population " +
                 "FROM city " +

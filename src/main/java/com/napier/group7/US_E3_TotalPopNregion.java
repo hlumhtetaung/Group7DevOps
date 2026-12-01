@@ -10,14 +10,17 @@ public class US_E3_TotalPopNregion {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con, String selectedRegion) {
         int retries = 10;
 
         // Establish connection
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -47,11 +50,12 @@ public class US_E3_TotalPopNregion {
             System.out.println("Failed to retrieve regions: " + e.getMessage());
         }
 
-        // Define the region for the query
-        String selectedRegion;
-        Scanner sc = new Scanner(System.in);
-        System.out.print("\nEnter the region name to view total population: ");
-        selectedRegion = sc.nextLine();
+        // Define the region for the query if not provided
+        if (selectedRegion == null || selectedRegion.trim().isEmpty()) {
+            Scanner sc = new Scanner(System.in);
+            System.out.print("\nEnter the region name to view total population: ");
+            selectedRegion = sc.nextLine();
+        }
 
         // Execute the query using a PreparedStatement
         String query = "SELECT Region, SUM(Population) AS TotalPopulation FROM country WHERE Region = ? GROUP BY Region";

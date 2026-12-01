@@ -10,9 +10,7 @@ public class US_E5_District_Population {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) throws SQLException {
-
-        Connection con = null;
+    public static void generateReport(Connection con, String selectedDistrict) throws SQLException {
         int retries = 10;
 
         // Establish database connection
@@ -20,6 +18,10 @@ public class US_E5_District_Population {
             System.out.println("Connecting to database, attempt " + i);
 
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -48,8 +50,7 @@ public class US_E5_District_Population {
 
         try (Connection connection = con;
              Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(districtQuery);
-             Scanner sc = new Scanner(System.in)) {
+             ResultSet rs = stmt.executeQuery(districtQuery)) {
 
             System.out.println("\nAvailable Districts:");
 
@@ -57,10 +58,15 @@ public class US_E5_District_Population {
                 System.out.println(rs.getString("District"));
             }
 
-            // Get user input
-            System.out.print(
-                    "\nEnter the district name to view total population: ");
-            String selectedDistrict = sc.nextLine().trim();
+            // Get user input if not provided
+            if (selectedDistrict == null || selectedDistrict.trim().isEmpty()) {
+                Scanner sc = new Scanner(System.in);
+                System.out.print(
+                        "\nEnter the district name to view total population: ");
+                selectedDistrict = sc.nextLine().trim();
+            } else {
+                selectedDistrict = selectedDistrict.trim();
+            }
 
             // Calculate total population of the selected district
             String populationQuery =

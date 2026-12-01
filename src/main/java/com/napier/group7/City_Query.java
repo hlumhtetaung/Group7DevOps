@@ -14,16 +14,14 @@ public class City_Query {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        // Determine district: check command-line arguments first, otherwise ask user
-        String targetDistrict;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetDistrict = args[0];
-        } else {
+    public static void generateReport(Connection con, String targetDistrict) {
+        // Determine district: check parameter first, otherwise ask user
+        if (targetDistrict == null || targetDistrict.trim().isEmpty()) {
             Scanner scanner = new Scanner(System.in);
             System.out.print("Enter District Name (e.g., Texas, Kabol, California): ");
             targetDistrict = scanner.nextLine().trim();
+        } else {
+            targetDistrict = targetDistrict.trim();
         }
 
         if (targetDistrict.isEmpty()) {
@@ -31,12 +29,15 @@ public class City_Query {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;

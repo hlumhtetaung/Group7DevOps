@@ -15,13 +15,16 @@ public class TopPopulatedCitiesInDistrict {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con, String district, int n) {
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected");
                 break;
@@ -40,17 +43,27 @@ public class TopPopulatedCitiesInDistrict {
             return;
         }
 
-        Scanner scanner = new Scanner(System.in);
+        Scanner scanner = null;
 
-        // Get district from user input
-        System.out.print("Enter the district name (e.g., California, England, Tokyo): ");
-        String district = scanner.nextLine().trim();
+        // Get district from parameter if provided, otherwise prompt user
+        if (district == null || district.trim().isEmpty()) {
+            scanner = new Scanner(System.in);
+            System.out.print("Enter the district name (e.g., California, England, Tokyo): ");
+            district = scanner.nextLine().trim();
+        } else {
+            district = district.trim();
+        }
 
-        // Get N from user input
-        System.out.print("Enter the number of top populated cities to view (N): ");
-        int n = 10; // Default fallback
-        if (scanner.hasNextInt()) {
-            n = scanner.nextInt();
+        // Get N from parameter if positive, otherwise prompt user
+        if (n <= 0) {
+            n = 10; // Default fallback
+            if (scanner == null) {
+                scanner = new Scanner(System.in);
+            }
+            System.out.print("Enter the number of top populated cities to view (N): ");
+            if (scanner.hasNextInt()) {
+                n = scanner.nextInt();
+            }
         }
 
         // SQL query joining city and country, filtering by district, ordered by population descending

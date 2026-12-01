@@ -1,4 +1,3 @@
-
 package com.napier.group7;
 
 import java.sql.Connection;
@@ -16,7 +15,7 @@ public class ReportTestRunner {
     private static final String DB_USER = "root";
     private static final String DB_PASSWORD = "password";
 
-    public static void main(String[] args) {
+    public static void runReports() {
 
         try (Connection con = DriverManager.getConnection(
                 DB_URL, DB_USER, DB_PASSWORD);

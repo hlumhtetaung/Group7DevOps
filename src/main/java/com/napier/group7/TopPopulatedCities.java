@@ -15,13 +15,16 @@ public class TopPopulatedCities {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        Connection con = null;
+    public static void generateReport(Connection con, int n) {
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected");
                 break;
@@ -40,12 +43,14 @@ public class TopPopulatedCities {
             return;
         }
 
-        // Get N from user input
-        int n = 10; // Default fallback
-        Scanner scanner = new Scanner(System.in);
-        System.out.print("Enter the number of top populated cities to view (N): ");
-        if (scanner.hasNextInt()) {
-            n = scanner.nextInt();
+        // Get N from parameter if not positive, otherwise prompt user
+        if (n <= 0) {
+            n = 10; // Default fallback
+            Scanner scanner = new Scanner(System.in);
+            System.out.print("Enter the number of top populated cities to view (N): ");
+            if (scanner.hasNextInt()) {
+                n = scanner.nextInt();
+            }
         }
 
         // SQL query joining city and country tables, ordered by population descending

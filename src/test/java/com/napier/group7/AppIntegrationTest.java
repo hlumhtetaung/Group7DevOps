@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -20,9 +21,20 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AppIntegrationTest {
 
+    private static final String DB_LOCATION = "localhost:3307";
+    private static final String DB_URL =
+            "jdbc:mysql://" + DB_LOCATION + "/world?useSSL=false&allowPublicKeyRetrieval=true";
+    private static final String DB_USER = "root";
+    private static final String DB_PASSWORD = "password";
+
     // Shared app and database connection across all test methods in this class
     private static WorldDatabaseConnectionApp app;
     private static Connection con;
+
+    @FunctionalInterface
+    private interface ThrowingConnectionConsumer {
+        void accept(Connection connection) throws Exception;
+    }
 
     /**
      * Opens the database connection once before any @Test method runs.
@@ -31,7 +43,7 @@ public class AppIntegrationTest {
     static void init() {
         app = new WorldDatabaseConnectionApp();
         // Connect locally on port 3307 (mapped to container port 3306) with a 1000ms retry delay
-        app.connect("localhost:3307", 1000);
+        app.connect(DB_LOCATION, 1000);
         con = app.getConnection();
         assertNotNull(con, "Expected active database connection to world DB on port 3307");
     }
@@ -44,6 +56,31 @@ public class AppIntegrationTest {
         if (app != null) {
             app.disconnect();
         }
+    }
+
+    /**
+     * Ensures a usable open connection is passed to reports that close their
+     * Connection in a finally block, keeping the shared connection healthy for later tests.
+     */
+    private void runWithSafeConnection(ThrowingConnectionConsumer action) {
+        try {
+            if (con == null || con.isClosed()) {
+                app.connect(DB_LOCATION, 1000);
+                con = app.getConnection();
+                assertNotNull(con, "Expected reconnected database connection to world DB");
+            }
+            action.accept(con);
+            if (con.isClosed()) {
+                app.connect(DB_LOCATION, 1000);
+                con = app.getConnection();
+            }
+        } catch (Exception e) {
+            fail("Integration test failed: " + e.getMessage(), e);
+        }
+    }
+
+    private Connection openStandaloneConnection() throws SQLException {
+        return DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
     }
 
     /**
@@ -65,25 +102,27 @@ public class AppIntegrationTest {
      */
     @Test
     void testWorldDatabaseTablesExistAndHaveRows() throws SQLException {
-        try (Statement stmt = con.createStatement()) {
-            // Check country table row count
-            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM country")) {
-                assertTrue(rs.next());
-                assertTrue(rs.getInt(1) > 0, "country table should contain rows");
-            }
+        runWithSafeConnection(conn -> {
+            try (Statement stmt = conn.createStatement()) {
+                // Check country table row count
+                try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM country")) {
+                    assertTrue(rs.next());
+                    assertTrue(rs.getInt(1) > 0, "country table should contain rows");
+                }
 
-            // Check city table row count
-            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM city")) {
-                assertTrue(rs.next());
-                assertTrue(rs.getInt(1) > 0, "city table should contain rows");
-            }
+                // Check city table row count
+                try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM city")) {
+                    assertTrue(rs.next());
+                    assertTrue(rs.getInt(1) > 0, "city table should contain rows");
+                }
 
-            // Check countrylanguage table row count
-            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM countrylanguage")) {
-                assertTrue(rs.next());
-                assertTrue(rs.getInt(1) > 0, "countrylanguage table should contain rows");
+                // Check countrylanguage table row count
+                try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM countrylanguage")) {
+                    assertTrue(rs.next());
+                    assertTrue(rs.getInt(1) > 0, "countrylanguage table should contain rows");
+                }
             }
-        }
+        });
     }
 
     /**
@@ -91,7 +130,8 @@ public class AppIntegrationTest {
      */
     @Test
     void testAllCountriesReportExecution() {
-        assertDoesNotThrow(() -> US_A1_AllCountries.generateAllCountriesReport(con));
+        runWithSafeConnection(conn ->
+                assertDoesNotThrow(() -> US_A1_AllCountries.generateAllCountriesReport(conn)));
     }
 
     /**
@@ -99,10 +139,12 @@ public class AppIntegrationTest {
      */
     @Test
     void testCountriesByContinentValidAndUnknown() {
-        assertDoesNotThrow(() ->
-                US_A2_CountriesByContinent.generateCountriesByContinentReport(con, "Asia"));
-        assertDoesNotThrow(() ->
-                US_A2_CountriesByContinent.generateCountriesByContinentReport(con, "NonExistentContinent"));
+        runWithSafeConnection(conn -> {
+            assertDoesNotThrow(() ->
+                    US_A2_CountriesByContinent.generateCountriesByContinentReport(conn, "Asia"));
+            assertDoesNotThrow(() ->
+                    US_A2_CountriesByContinent.generateCountriesByContinentReport(conn, "NonExistentContinent"));
+        });
     }
 
     /**
@@ -110,10 +152,12 @@ public class AppIntegrationTest {
      */
     @Test
     void testCountriesByRegionValidAndUnknown() {
-        assertDoesNotThrow(() ->
-                US_A3_CountriesByRegion.generateCountriesByRegionReport(con, "Southeast Asia"));
-        assertDoesNotThrow(() ->
-                US_A3_CountriesByRegion.generateCountriesByRegionReport(con, "Unknown Region"));
+        runWithSafeConnection(conn -> {
+            assertDoesNotThrow(() ->
+                    US_A3_CountriesByRegion.generateCountriesByRegionReport(conn, "Southeast Asia"));
+            assertDoesNotThrow(() ->
+                    US_A3_CountriesByRegion.generateCountriesByRegionReport(conn, "Unknown Region"));
+        });
     }
 
     /**
@@ -121,12 +165,14 @@ public class AppIntegrationTest {
      */
     @Test
     void testTopNCountriesWorldwideBoundaries() {
-        assertDoesNotThrow(() ->
-                US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(con, 5));
-        assertDoesNotThrow(() ->
-                US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(con, 1));
-        assertDoesNotThrow(() ->
-                US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(con, 0));
+        runWithSafeConnection(conn -> {
+            assertDoesNotThrow(() ->
+                    US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(conn, 5));
+            assertDoesNotThrow(() ->
+                    US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(conn, 1));
+            assertDoesNotThrow(() ->
+                    US_A4_TopNCountriesWorldwide.generateTopNCountriesWorldwide(conn, 0));
+        });
     }
 
     /**
@@ -134,24 +180,56 @@ public class AppIntegrationTest {
      */
     @Test
     void testTopNCountriesByContinentAndRegion() {
-        assertDoesNotThrow(() ->
-                US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(con, "Europe", 3));
-        assertDoesNotThrow(() ->
-                US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(con, "Caribbean", 3));
+        runWithSafeConnection(conn -> {
+            assertDoesNotThrow(() ->
+                    US_A5_TopNCountriesByContinent.generateTopNCountriesByContinentReport(conn, "Europe", 3));
+            assertDoesNotThrow(() ->
+                    US_A6_TopNCountriesByRegion.generateTopNCountriesByRegionReport(conn, "Caribbean", 3));
+        });
     }
 
     /**
-     * Example template for classes that read country input via Scanner.
-     * Replace CountryCityQuery.main(new String[0]) with your team's target method/class.
+     * Tests country city queries with a valid country and an unknown one.
      */
     @Test
-    void testScannerCountryInputValidAndInvalid() {
-        // Simulate entering a valid country followed by Enter
-        runWithSimulatedInput("Japan\n", () ->
-                assertDoesNotThrow(() -> CountryCityQuery.main(new String[0])));
+    void testCountryCityQueryValidAndInvalid() {
+        runWithSafeConnection(conn -> {
+            assertDoesNotThrow(() -> CountryCityQuery.generateReport(conn, "Japan"));
+            assertDoesNotThrow(() -> CountryCityQuery.generateReport(conn, "Atlantis"));
+        });
+    }
 
-        // Simulate entering a country name that does not exist in the database
-        runWithSimulatedInput("Atlantis\n", () ->
-                assertDoesNotThrow(() -> CountryCityQuery.main(new String[0])));
+    /**
+     * Tests population and top-N city reports against the live world database.
+     */
+    @Test
+    void testPopulationAndTopCityReports() {
+        runWithSafeConnection(conn -> {
+            assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(openStandaloneConnection(), "Caribbean"));
+            assertDoesNotThrow(() -> US_E4_PopulationOfNCountry.generateReport(openStandaloneConnection(), "Japan"));
+            assertDoesNotThrow(() -> US_E5_District_Population.generateReport(openStandaloneConnection(), "Tokyo"));
+            assertDoesNotThrow(() -> US_E6_CityPopulation.generateReport(openStandaloneConnection(), "Tokyo"));
+            assertDoesNotThrow(() -> US_F1_LanguageComparison.generateReport(openStandaloneConnection()));
+            assertDoesNotThrow(() -> TopPopulatedCities.generateReport(openStandaloneConnection(), 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInContinent.generateReport(openStandaloneConnection(), "Asia", 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInCountry.generateReport(openStandaloneConnection(), "Japan", 5));
+            assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(openStandaloneConnection(), "Tokyo", 5));
+            assertDoesNotThrow(() -> WorldCitiesQuery.generateReport(openStandaloneConnection()));
+            assertDoesNotThrow(() -> WorldPopulationReport.generateReport(openStandaloneConnection()));
+        });
+    }
+
+    /**
+     * Tests menu execution and exit flow in WorldDatabaseConnectionApp.
+     */
+    @Test
+    void testAppMenuExitFlow() {
+        runWithSafeConnection(conn -> {
+            String simulatedMenuInput = "\n0\n";
+            runWithSimulatedInput(simulatedMenuInput, () -> {
+                WorldDatabaseConnectionApp menuApp = new WorldDatabaseConnectionApp();
+                assertDoesNotThrow(() -> menuApp.generateReport(conn, DB_LOCATION, 1000));
+            });
+        });
     }
 }

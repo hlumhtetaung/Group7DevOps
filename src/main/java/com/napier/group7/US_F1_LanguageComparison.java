@@ -9,9 +9,7 @@ public class US_F1_LanguageComparison {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-
-        Connection con = null;
+    public static void generateReport(Connection con) {
         int retries = 10;
 
         // Establish database connection
@@ -19,6 +17,10 @@ public class US_F1_LanguageComparison {
             System.out.println("Connecting to database, attempt " + i);
 
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.\n");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.\n");
                 break;

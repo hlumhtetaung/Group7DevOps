@@ -14,16 +14,14 @@ public class CountryCityQuery {
     private static final String USER = "root";
     private static final String PASSWORD = "password";
 
-    public static void main(String[] args) {
-        // Determine country input: check command-line arguments first, otherwise ask user
-        String targetCountry;
-
-        if (args.length > 0 && !args[0].trim().isEmpty()) {
-            targetCountry = args[0];
-        } else {
+    public static void generateReport(Connection con, String targetCountry) {
+        // Determine country input: check parameter first, otherwise ask user
+        if (targetCountry == null || targetCountry.trim().isEmpty()) {
             Scanner scanner = new Scanner(System.in);
             System.out.print("Enter Country Name or 3-letter Code (e.g., United Kingdom, FRA, Japan): ");
             targetCountry = scanner.nextLine().trim();
+        } else {
+            targetCountry = targetCountry.trim();
         }
 
         if (targetCountry.isEmpty()) {
@@ -31,12 +29,15 @@ public class CountryCityQuery {
             return;
         }
 
-        Connection con = null;
         int retries = 10;
 
         for (int i = 1; i <= retries; i++) {
             System.out.println("Connecting to database, attempt " + i);
             try {
+                if (con != null && !con.isClosed()) {
+                    System.out.println("Connected successfully.");
+                    break;
+                }
                 con = DriverManager.getConnection(URL, USER, PASSWORD);
                 System.out.println("Connected successfully.");
                 break;
@@ -56,8 +57,8 @@ public class CountryCityQuery {
         }
 
         /*
-         * US-B4 Query: All cities in a selected country ordered by population (largest to smallest).
-         * Matches against country.Name (e.g., 'United Kingdom') OR country.Code / city.CountryCode (e.g., 'GBR').
+- US-B4 Query: All cities in a selected country ordered by population (largest to smallest).
+- Matches against country.Name (e.g., 'United Kingdom') OR country.Code / city.CountryCode (e.g., 'GBR').
          */
         String sql = "SELECT city.Name, country.Name AS CountryName, city.District, city.Population " +
                 "FROM city " +
