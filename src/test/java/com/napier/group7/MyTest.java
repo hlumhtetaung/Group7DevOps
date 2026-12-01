@@ -273,4 +273,5 @@ public class MyTest {
         assertDoesNotThrow(() -> WorldDatabaseConnectionApp.main(new String[]{"127.0.0.1:3399", "-5"}));
         assertEquals(1, 1);
     }
+    // some dummy comment
 }
