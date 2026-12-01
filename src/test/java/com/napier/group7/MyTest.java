@@ -5,17 +5,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 public class MyTest {
 
@@ -24,6 +27,16 @@ public class MyTest {
     private PreparedStatement mockPreparedStatement;
     private ResultSet mockResultSet;
     private ResultSetMetaData mockMetaData;
+
+    private void runWithSimulatedInput(String input, Runnable action) {
+        InputStream originalIn = System.in;
+        try {
+            System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
+            action.run();
+        } finally {
+            System.setIn(originalIn);
+        }
+    }
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -35,6 +48,8 @@ public class MyTest {
         mockPreparedStatement = mock(PreparedStatement.class);
         mockResultSet = mock(ResultSet.class);
         mockMetaData = mock(ResultSetMetaData.class);
+
+        when(connection.isClosed()).thenReturn(false);
 
         // Stub connection to return mocked statements
         when(connection.createStatement()).thenReturn(mockStatement);
@@ -224,5 +239,60 @@ public class MyTest {
     @Test
     public void testCase23_WorldPopulationReport() {
         assertDoesNotThrow(() -> WorldPopulationReport.generateReport(connection), "Case 23 execution check");
+    }
+
+    // --- Empty ResultSets, SQL Errors, Close Errors, Scanner Fallbacks, and App Menu ---
+
+    @Test
+    public void testEmptyResultSets() throws SQLException {
+        when(mockResultSet.next()).thenReturn(false);
+
+        assertDoesNotThrow(() -> {
+            US_E3_TotalPopNregion.generateReport(connection, "Caribbean");
+            US_E4_PopulationOfNCountry.generateReport(connection, "Japan");
+            US_E5_District_Population.generateReport(connection, "Tokyo");
+            US_E6_CityPopulation.generateReport(connection, "Tokyo");
+            TopPopulatedCities.generateReport(connection, 5);
+            TopPopulatedCitiesInDistrict.generateReport(connection, "Tokyo", 5);
+            WorldCitiesQuery.generateReport(connection);
+        });
+    }
+
+    @Test
+    public void testSqlExceptionsAndCloseFailure() throws Exception {
+        when(mockStatement.executeQuery(anyString())).thenThrow(new SQLException("Statement failed"));
+        when(mockPreparedStatement.executeQuery()).thenThrow(new SQLException("PreparedStatement failed"));
+        doThrow(new SQLException("Close failed")).when(connection).close();
+
+        assertDoesNotThrow(() -> {
+            US_E3_TotalPopNregion.generateReport(connection, "Caribbean");
+            US_E4_PopulationOfNCountry.generateReport(connection, "Japan");
+            US_E5_District_Population.generateReport(connection, "Tokyo");
+            US_E6_CityPopulation.generateReport(connection, "Tokyo");
+            US_F1_LanguageComparison.generateReport(connection);
+            TopPopulatedCities.generateReport(connection, 5);
+            TopPopulatedCitiesInDistrict.generateReport(connection, "Tokyo", 5);
+            WorldCitiesQuery.generateReport(connection);
+            WorldPopulationReport.generateReport(connection);
+        });
+    }
+
+    @Test
+    public void testScannerFallbackBranches() {
+        runWithSimulatedInput("Tokyo\n5\n", () ->
+                assertDoesNotThrow(() -> TopPopulatedCitiesInDistrict.generateReport(connection, "", 0)));
+
+        runWithSimulatedInput("Caribbean\n", () ->
+                assertDoesNotThrow(() -> US_E3_TotalPopNregion.generateReport(connection, "")));
+    }
+
+    @Test
+    public void testAppMenuAndValidationBranches() {
+        String simulatedMenu = "\nabc\n99\n1\n7\n11\n17\n23\n0\n";
+        runWithSimulatedInput(simulatedMenu, () -> {
+            WorldDatabaseConnectionApp app = new WorldDatabaseConnectionApp();
+            assertDoesNotThrow(() -> app.disconnect());
+            assertDoesNotThrow(() -> app.generateReport(connection, "localhost:3307", 0));
+        });
     }
 }
