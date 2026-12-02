@@ -1,65 +1,96 @@
-# Bug Report: [Concise Title Summarizing the Issue]
+# Bug Report: PMD Static Analysis Violations Across `com.napier.group7` (1,311 Total / 20 `errorprone`)
 
-- **Severity:** [Critical / High / Medium / Low — *impact on system stability, data integrity, or core functionality*]
-- **Priority:** [P1 - Urgent / P2 - High / P3 - Normal / P4 - Low — *urgency of fix in current sprint/release*]
+- **Severity:** Medium
+- **Priority:** P2 - High
 - **Reported By:** Group 7
 - **Assigned To:** Developers, Scrum master, Product Owner
 - **Date Reported:** 2026-12-01
-- **Component / Module / Service:** [e.g., Query Service / Auth Middleware / Checkout UI / CI Workflow]
-- **Build / Commit / Version:** [e.g., `1.0-SNAPSHOT`, commit `a1b2c3d`, build `1.4.2 (18)`]
-- **Related Issue / PR / Test Case:** [e.g., `#128`, `TC-DB-09`, or `N/A`]
+- **Component / Module / Service:** `com.napier.group7` (`WorldDatabaseConnectionApp`, `US_E4_PopulationOfNCountry`, `AppIntegrationTest`, `MyTest`, and 36 scanned files)
+- **Build / Commit / Version:** `1.0-SNAPSHOT` (branch `features/hlumhtetaung` / `develop`)
+- **Related Issue / PR / Test Case:** PR `#64` (`features/hlumhtetaung` -> `develop`), PMD scan across 36 files and 8 rule sets (1,311 violations; targeting `errorprone` with 20 violations)
+
+## PMD Scan Overview & Rule Set Breakdown (1,311 Violations in 36 Scanned Files Using 8 Rule Sets)
+- **Scan Scope:** `PMD Results (1311 violations in 36 scanned files using 8 rule sets)`
+- **Rule Set Summary:**
+    - `bestpractices`: **517 violations** (`430 + 87`)
+    - `codestyle`: **408 violations** (`93 + 310 + 5`)
+    - `design`: **76 violations** (`76`)
+    - `documentation`: **227 violations** (`227`)
+    - `errorprone` *(target fix set)*: **20 violations** (`20`)
+    - `multithreading`: **42 violations** (`42`)
+    - `performance`: **21 violations** (`21`)
+    - *(8th rule set included in scan total; 0 violations shown in expanded tree)*
+
+## Detected PMD `errorprone` Violations (20 Total)
+- **AvoidCatchingGenericException (1):**
+    - `AppIntegrationTest.runWithSafeConnection()` (line 58, col 18)
+- **AvoidDuplicateLiterals (11):**
+    - `AppIntegrationTest.testReport6_TopNCountriesByRegion()` (line 100, col 112)
+    - `AppIntegrationTest.testReport9_DistrictPopulation()` (line 118, col 111)
+    - `MyTest.createPopulatedConnection()` (line 59, col 63)
+    - `MyTest.createPopulatedConnection()` (line 61, col 56)
+    - `MyTest.createPopulatedConnection()` (line 69, col 58)
+    - `MyTest.createPopulatedConnection()` (line 70, col 62)
+    - `MyTest.createPopulatedConnection()` (line 72, col 63)
+    - `MyTest.createPopulatedConnection()` (line 72, col 71)
+    - `MyTest.createPopulatedConnection()` (line 73, col 94)
+    - `MyTest.testCountryReports_NullInputsAndNullCapitals()` (line 331, col 127)
+    - `MyTest.testApp_DisconnectAndSqlErrors()` (line 478, col 72)
+- **CloseResource (7):**
+    - `US_E4_PopulationOfNCountry.generateReport()` (line 42, col 19)
+    - `US_E4_PopulationOfNCountry.generateReport()` (line 43, col 19)
+    - `MyTest.createPopulatedConnection()` (line 37, col 19)
+    - `MyTest.createFailingQueryConnection()` (line 102, col 19)
+    - `MyTest.testDriverManagerFallback_WhenConnectionIsNullOrClosed()` (line 419, col 20)
+    - `MyTest.testApp_DisconnectAndSqlErrors()` (line 464, col 20)
+    - `MyTest.testApp_DisconnectAndSqlErrors()` (line 468, col 20)
+- **NullAssignment (1):**
+    - `WorldDatabaseConnectionApp.disconnect()` (line 85, col 23)
 
 ---
 
 ## 1. Summary
-Provide a clear, 2–3 sentence overview of:
-1. What fails and where in the system it happens.
-2. Under what condition or input it triggers.
-3. How it disrupts normal workflows, data accuracy, or user experience.
+Running PMD across 36 scanned files using 8 rule sets in `com.napier.group7` reports 1,311 total static analysis violations, including 20 `errorprone` violations across `WorldDatabaseConnectionApp`, `US_E4_PopulationOfNCountry`, `AppIntegrationTest`, and `MyTest`. These findings appear when running PMD static analysis in IntelliJ IDEA or Maven. While the full scan spans style, documentation, design, best practices, multithreading, and performance rules, the 20 `errorprone` issues—especially unclosed JDBC/mock resources (`CloseResource`), generic exception catching (`AvoidCatchingGenericException`), explicit null assignments (`NullAssignment`), and repeated string literals (`AvoidDuplicateLiterals`)—present higher bug and resource-leak risks and are prioritized for remediation.
 
 ---
 
 ## 2. Environment Details
-- **Operating System:** [e.g., Windows 11 Pro 24H2 / Ubuntu 22.04.4 LTS / iOS 18.x]
-- **Runtime / Language / Framework:** [e.g., Java 21 (Temurin) / Python 3.14 / Node.js 20.x / React 19]
-- **Database / Backend / Infrastructure:** [e.g., MySQL 8.4 on port 3307 / PostgreSQL 16 / Docker Compose / GitHub Actions runner]
-- **Client / Browser / Device:** [e.g., Chrome 131.0 / iPhone 15 / Windows PowerShell 7.4]
-- **Environment Variables & Config:** [e.g., `DB_HOST=localhost`, `DB_PORT=3307`, feature flags, or active profile]
-- **Reproducibility Rate:** [e.g., Always (10/10) / Intermittent (~30%) / Race condition under load]
+- **Operating System:** Windows / Linux (GitHub Actions runner)
+- **Runtime / Language / Framework:** Java 21 (`eclipse-temurin:21-jdk`), Apache Maven, JUnit 5, Mockito
+- **Database / Backend / Infrastructure:** MySQL (`world` database), Docker, IntelliJ IDEA with PMDPlugin
+- **Client / Browser / Device:** IntelliJ IDEA PMD Tool Window / CLI (`mvn`)
+- **Environment Variables & Config:** JDBC connection URL/credentials and app CLI arguments (e.g., host:port, delay)
+- **Reproducibility Rate:** Always (10/10) when running PMD across the 36 scanned files in the current codebase
 
 ---
 
 ## 3. Preconditions & Test Data
-List every state requirement, fixture, or dataset needed before running the steps:
-1. **Service & Data State:** [e.g., Database container is running, healthy, and seeded with `world.sql` sample data.]
-2. **Account / Session / Permissions:** [e.g., Authenticated standard user with read-only permissions; session token valid.]
-3. **Input Fixtures & Edge Cases:** [e.g., Empty string `""`, null value, boundary integer `0` or `-1`, Unicode text, or large payload.]
-4. **Isolation / Mocks:** [e.g., Live service enabled; no test mocks or local overrides active.]
+1. **Service & Data State:** Project `com.napier.group7` builds cleanly with Maven (`mvn test-compile` / `mvn test`), with optional MySQL `world` dataset for integration tests.
+2. **Account / Session / Permissions:** Local developer workspace or CI runner with read/write access to `src/main/java` and `src/test/java`.
+3. **Input Fixtures & Edge Cases:** Mocked `Connection`, `Statement`, `PreparedStatement`, `ResultSet`, and `ResultSetMetaData` fixtures in `MyTest`, plus null/blank region/country/city inputs and error-path connection mocks.
+4. **Isolation / Mocks:** Static analysis runs pre-compile/static checks via PMD; unit tests use Mockito mocks and `MockedStatic<DriverManager>`.
 
 ---
 
 ## 4. Steps to Reproduce
-Write exact, repeatable steps in chronological order without skipping implicit actions:
-1. **Launch / Setup:** [e.g., Start the database and run `mvn test -Dtest=AppIntegrationTest` or open `http://localhost:8080`.]
-2. **Navigate / Trigger Action:** [e.g., Select menu option `3` ("Top N Populated Cities by Country") or send `POST /api/v1/reports`.]
-3. **Enter Input / Parameters:** [e.g., Enter country code `"JPN"` and limit `"0"`, or submit payload `{"limit": -5}`.]
-4. **Observe Result:** [e.g., Inspect console output, HTTP status code/body, UI screen state, or database rows.]
+1. **Launch / Setup:** Open the `Group7DevOps` (`com.napier.group7`) project in IntelliJ IDEA with `PMDPlugin` installed.
+2. **Navigate / Trigger Action:** Select **Tools -> Run PMD -> Pre Defined** and run across the project's rule sets (8 rule sets across 36 scanned files).
+3. **Enter Input / Parameters:** Run analysis across the project sources and test suite in `com.napier.group7`.
+4. **Observe Result:** Inspect the PMD Results tree showing `1311 violations in 36 scanned files using 8 rule sets`, including `bestpractices` (517), `codestyle` (408), `design` (76), `documentation` (227), `errorprone` (20), `multithreading` (42), and `performance` (21).
 
 ---
 
 ## 5. Expected Behavior
-Specify exact expected outcomes across functional, data, and UI/API layers:
-- **Functional Output:** [e.g., Returns the top `N` cities ordered by population descending, or rejects invalid input with a clear validation message.]
-- **HTTP / Return Code & State:** [e.g., Returns HTTP `400 Bad Request` with a structured error message rather than an unhandled `500 Internal Server Error`.]
-- **Resource & Database Integrity:** [e.g., Closes database connections/streams in `finally` or try-with-resources blocks and leaves database state unchanged on failed writes.]
+- **Functional Output:** All 20 `errorprone` violations in `com.napier.group7` are resolved or intentionally handled without breaking report output or test assertions.
+- **HTTP / Return Code & State:** Maven builds (`mvn clean test`) and CI workflows succeed with all unit/integration tests passing and JaCoCo coverage preserved.
+- **Resource & Database Integrity:** JDBC/test resources (`Connection`, `Statement`, `PreparedStatement`, `ResultSet`, `MockedStatic`) are closed or managed safely without leaks, specific exceptions are caught instead of overly broad generic exceptions, and null assignments/duplicate literals are cleaned up cleanly.
 
 ---
 
 ## 6. Actual Behavior
-Document what actually happens compared to expectations:
-- **Observed Failure:** [e.g., Application throws an unhandled `NullPointerException` / `SQLException`, hangs indefinitely, renders blank UI, or returns wrong totals.]
-- **Incorrect Data / Side Effects:** [e.g., Partial record saved before failure, stale cache displayed, or unclosed connection leaked.]
-- **Workaround (if any):** [e.g., Retrying the request or restarting the container temporarily bypasses the issue, or `None known`.]
+- **Observed Failure:** PMD reports 1,311 total violations across 36 scanned files and 8 rule sets, including 20 `errorprone` violations (1 `AvoidCatchingGenericException`, 11 `AvoidDuplicateLiterals`, 7 `CloseResource`, and 1 `NullAssignment`).
+- **Incorrect Data / Side Effects:** No runtime crash occurs during the scan itself, though PMD parser errors (`ContextedRuntimeException`) can occur on specific files if syntax/version mismatches exist, and unclosed resources or overly broad exception handling can mask bugs or leak resources at runtime.
+- **Workaround (if any):** Focus remediation first on the 20 `errorprone` violations (`CloseResource`, `NullAssignment`, `AvoidCatchingGenericException`, and `AvoidDuplicateLiterals`) while avoiding disruptive mass renames in `codestyle` or `documentation`.
 
 ---
 
@@ -67,4 +98,37 @@ Document what actually happens compared to expectations:
 Include raw logs, request/response samples, and visual proof (redact secrets, tokens, passwords, or PII):
 
 ```text
-[Paste full stack trace, SQL error code, container logs, or CLI output here]
+PMD Results (1311 violations in 36 scanned files using 8 rule sets)
+  bestpractices (517 violations: 430 + 87)
+  codestyle (408 violations: 93 + 310 + 5)
+  design (76 violations: 76)
+  documentation (227 violations: 227)
+  errorprone (20 violations: 20)
+    AvoidCatchingGenericException (1 violation)
+      (58, 18) AppIntegrationTest.runWithSafeConnection() in com.napier.group7
+    AvoidDuplicateLiterals (11 violations)
+      (100, 112) AppIntegrationTest.testReport6_TopNCountriesByRegion() in com.napier.group7
+      (118, 111) AppIntegrationTest.testReport9_DistrictPopulation() in com.napier.group7
+      (59, 63) MyTest.createPopulatedConnection() in com.napier.group7
+      (61, 56) MyTest.createPopulatedConnection() in com.napier.group7
+      (69, 58) MyTest.createPopulatedConnection() in com.napier.group7
+      (70, 62) MyTest.createPopulatedConnection() in com.napier.group7
+      (72, 63) MyTest.createPopulatedConnection() in com.napier.group7
+      (72, 71) MyTest.createPopulatedConnection() in com.napier.group7
+      (73, 94) MyTest.createPopulatedConnection() in com.napier.group7
+      (331, 127) MyTest.testCountryReports_NullInputsAndNullCapitals() in com.napier.group7
+      (478, 72) MyTest.testApp_DisconnectAndSqlErrors() in com.napier.group7
+    CloseResource (7 violations)
+      (42, 19) US_E4_PopulationOfNCountry.generateReport() in com.napier.group7
+      (43, 19) US_E4_PopulationOfNCountry.generateReport() in com.napier.group7
+      (37, 19) MyTest.createPopulatedConnection() in com.napier.group7
+      (102, 19) MyTest.createFailingQueryConnection() in com.napier.group7
+      (419, 20) MyTest.testDriverManagerFallback_WhenConnectionIsNullOrClosed() in com.napier.group7
+      (464, 20) MyTest.testApp_DisconnectAndSqlErrors() in com.napier.group7
+      (468, 20) MyTest.testApp_DisconnectAndSqlErrors() in com.napier.group7
+    NullAssignment (1 violation)
+      (85, 23) WorldDatabaseConnectionApp.disconnect() in com.napier.group7
+  multithreading (42 violations: 42)
+  performance (21 violations: 21)
+```
+````[cite: 5, 6, 7]
